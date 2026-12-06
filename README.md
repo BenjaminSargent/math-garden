@@ -35,13 +35,16 @@ Open the folder in Godot and press F5, or:
 /Applications/Godot.app/Contents/MacOS/Godot --path ~/math-garden
 ```
 
-## Web build (for the iPad)
+## Play on the iPad
+**https://benjaminsargent.github.io/math-garden/**
+
+Open it in Safari, then Share > Add to Home Screen. Her garden is saved in Safari's
+storage on that iPad (clearing Safari's website data would erase it).
+
+After changing the game, rebuild and republish with:
 ```bash
-/Applications/Godot.app/Contents/MacOS/Godot --headless --path ~/math-garden --export-release "Web" build/web/index.html
+~/math-garden/tools/publish_web.sh
 ```
-Upload everything in `build/web/` to any static web host (it's single-threaded, so no
-special server headers are needed). On the iPad, open the page in Safari, then
-Share > Add to Home Screen. Her garden is saved in Safari's storage on that iPad.
 
 ## Self-test
 Checks thousands of generated problems, plays a full round, and saves a screenshot of
