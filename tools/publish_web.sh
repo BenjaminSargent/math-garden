@@ -40,5 +40,5 @@ touch "$STAGE/.nojekyll"
 	git commit -q -m "Publish v$VERSION" && \
 	git -c http.postBuffer=524288000 push -q -f https://github.com/BenjaminSargent/math-garden.git gh-pages)
 rm -rf "$STAGE"
-git push -q
+git -c http.postBuffer=524288000 push -q
 echo "Published v$VERSION. Live in about a minute; her iPad shows an update button within 5 minutes."
