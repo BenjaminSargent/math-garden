@@ -315,6 +315,10 @@ func problem_from_key(key: String) -> Dictionary:
 			if rows > cols and rows > 5:
 				rows = a
 				cols = b
+			elif cols <= 5 and rows != cols and _rng.randf() < 0.5:
+				# Small enough either way: flip it sometimes (3 × 4 and 4 × 3 are friends).
+				rows = a
+				cols = b
 			p.rows = rows
 			p.cols = cols
 			p.answer = a * b
