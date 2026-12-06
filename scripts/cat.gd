@@ -103,7 +103,9 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 
 	# Body and tummy.
 	_blob(ci, P.call(0, -40 - breathe * 0.5), 34 * s, (39 + breathe) * s, FUR, s)
+	Art.ellipse(ci, P.call(0, -30), 31 * s, 26 * s, Color(FUR_DARK, 0.22))
 	Art.ellipse(ci, P.call(0, -34), 20 * s, 25 * s, CREAM)
+	Art.ellipse(ci, P.call(-6, -44), 8 * s, 10 * s, Color(1, 1, 1, 0.35))
 	for side in [-1.0, 1.0]:
 		Art.line(ci, P.call(side * 31, -52), P.call(side * 23, -50), FUR_DARK, 4 * s)
 		Art.line(ci, P.call(side * 32, -40), P.call(side * 24, -39), FUR_DARK, 4 * s)
@@ -169,6 +171,8 @@ static func _head(ci: CanvasItem, P: Callable, s: float, t: float, mood: String,
 			H.call(side * (29 + twitch), -141)])
 		ci.draw_colored_polygon(inner, PINK)
 	_blob(ci, H.call(0, -98), 42 * s, 35 * s, FUR, s)
+	Art.ellipse(ci, H.call(0, -88), 38 * s, 22 * s, Color(FUR_DARK, 0.18))
+	Art.ellipse(ci, H.call(-14, -116), 15 * s, 8 * s, Color(1, 1, 1, 0.2), -0.3)
 	for x in [-8.0, 0.0, 8.0]:
 		Art.line(ci, H.call(x, -130), H.call(x * 0.8, -119), FUR_DARK, 4 * s)
 	for side in [-1.0, 1.0]:

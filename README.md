@@ -107,6 +107,7 @@ every screen to `build/shots/` (never touches the real save):
 ## Files
 - `scripts/game.gd`: save data, problem maker, levels, sounds (made in code), read-aloud.
 - `scripts/art.gd`: all the art, drawn with shapes (no image files).
+- `assets/fonts/Fredoka.ttf`: the rounded font (SIL Open Font License, `assets/fonts/OFL.txt`).
 - `scripts/cat.gd`: Biscuit's drawing, levels and rewards; `scripts/cat_view.gd` puts her on screen.
 - `scripts/pictures.gd`: the coloring-book pictures (add your own: a list of shapes and colors).
 - `scripts/garden_screen.gd`, `practice_menu.gd`, `practice_screen.gd`,

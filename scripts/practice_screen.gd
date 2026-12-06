@@ -53,7 +53,10 @@ func _draw() -> void:
 	Art.backdrop(self, size, t, 150)
 	# A soft card behind the picture so it reads clearly.
 	var card := Rect2(24, 196, size.x - 48, size.y - 196 - 170)
-	draw_style_box(Game.style(Color(1, 1, 1, 0.82), 36), card)
+	var st := Game.style(Color(1, 0.98, 0.93, 0.92), 36, 5, Color("#ecd1a6"))
+	st.border_width_bottom = 10
+	st.border_color = Color("#e2c08e")
+	draw_style_box(st, card)
 
 
 func _build() -> void:

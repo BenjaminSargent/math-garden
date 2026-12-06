@@ -765,9 +765,11 @@ func _wav(bytes: PackedByteArray, rate: int) -> AudioStreamWAV:
 
 func _build_theme() -> void:
 	theme = Theme.new()
+	# Fredoka: a round, friendly font (SIL Open Font License, see assets/fonts/OFL.txt).
 	var fv := FontVariation.new()
-	fv.base_font = ThemeDB.fallback_font
-	fv.variation_embolden = 0.9
+	fv.base_font = load("res://assets/fonts/Fredoka.ttf")
+	var ts := TextServerManager.get_primary_interface()
+	fv.variation_opentype = {ts.name_to_tag("wght"): 600}
 	theme.default_font = fv
 	theme.default_font_size = 30
 
@@ -785,7 +787,7 @@ func style(col: Color, radius := 28, border := 0, border_col := Color.WHITE) -> 
 	if border > 0:
 		s.set_border_width_all(border)
 		s.border_color = border_col
-	s.shadow_color = Color(0, 0, 0, 0.18)
+	s.shadow_color = Color(0.35, 0.22, 0.1, 0.2)  # warm, soft shadows
 	s.shadow_size = 6
 	s.shadow_offset = Vector2(0, 5)
 	s.content_margin_left = 18
@@ -806,16 +808,28 @@ func button(text: String, col: Color, font_size := 34, min_size := Vector2(0, 0)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.7))
-	b.add_theme_color_override("font_outline_color", col.darkened(0.45))
-	b.add_theme_constant_override("outline_size", 8)
-	b.add_theme_stylebox_override("normal", style(col, 28, 4, Color(1, 1, 1, 0.85)))
-	b.add_theme_stylebox_override("hover", style(col.lightened(0.12), 28, 4, Color.WHITE))
-	var pressed := style(col.darkened(0.12), 28, 4, Color.WHITE)
-	pressed.shadow_offset = Vector2(0, 1)
-	b.add_theme_stylebox_override("pressed", pressed)
-	b.add_theme_stylebox_override("disabled", style(col.lerp(Color(0.75, 0.75, 0.75), 0.7), 28, 4,
-		Color(1, 1, 1, 0.5)))
+	b.add_theme_color_override("font_outline_color", col.darkened(0.42))
+	b.add_theme_constant_override("outline_size", 7)
+	b.add_theme_stylebox_override("normal", chunky(col))
+	b.add_theme_stylebox_override("hover", chunky(col.lightened(0.1)))
+	b.add_theme_stylebox_override("pressed", chunky(col.darkened(0.06), true))
+	b.add_theme_stylebox_override("disabled", chunky(col.lerp(Color(0.78, 0.78, 0.76), 0.7)))
 	return b
+
+
+## A soft, chunky pill with a darker "lip" underneath, like a cozy game button.
+func chunky(col: Color, pressed := false, radius := 30) -> StyleBoxFlat:
+	var s := style(col, radius)
+	s.border_color = col.darkened(0.28)
+	s.border_width_bottom = 3 if pressed else 8
+	s.border_width_top = 5 if pressed else 0  # pressed: the face sinks down
+	s.border_blend = false
+	s.shadow_size = 3 if pressed else 5
+	s.shadow_offset = Vector2(0, 2 if pressed else 4)
+	s.shadow_color = Color(0.3, 0.2, 0.1, 0.22)
+	s.content_margin_top = 6
+	s.content_margin_bottom = 8
+	return s
 
 
 func label(text: String, size := 34, col := Color.WHITE, outline := Color(0.18, 0.3, 0.45)) -> Label:

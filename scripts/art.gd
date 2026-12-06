@@ -72,12 +72,15 @@ static func flower(ci: CanvasItem, kind: String, base: Vector2, s: float, petal:
 	# Stem and leaves.
 	line(ci, base, top, STEM, 5 * s)
 	var mid := base.lerp(top, 0.45)
-	ellipse(ci, mid + Vector2(10, 0).rotated(sway) * s, 11 * s, 5 * s, LEAF, -0.5 + sway)
-	ellipse(ci, mid + Vector2(-10, -6).rotated(sway) * s, 10 * s, 4.5 * s, LEAF, 0.5 + sway)
+	ellipse(ci, mid + Vector2(10, 0).rotated(sway) * s, 12 * s, 6 * s, LEAF.darkened(0.12), -0.5 + sway)
+	ellipse(ci, mid + Vector2(9.5, -1).rotated(sway) * s, 10 * s, 4 * s, LEAF, -0.5 + sway)
+	ellipse(ci, mid + Vector2(-10, -6).rotated(sway) * s, 11 * s, 5.5 * s, LEAF.darkened(0.12), 0.5 + sway)
+	ellipse(ci, mid + Vector2(-9.5, -7).rotated(sway) * s, 9 * s, 3.6 * s, LEAF, 0.5 + sway)
 	var hs := s * clampf((g - 0.3) / 0.7, 0.0, 1.0)  # the head opens last
 	if hs <= 0.01:
 		circle(ci, top, 5 * s, LEAF.darkened(0.1))
 		return
+	ellipse(ci, top + Vector2(2, 6) * hs, 21 * hs, 15 * hs, Color(0.2, 0.3, 0.1, 0.13))
 	flower_head(ci, kind, top, hs, petal, center, sway)
 
 
@@ -376,36 +379,98 @@ static func _pop(g: float) -> float:
 	return 1.0 - cos(g * PI * 2.5) * exp(-g * 5.0)
 
 
-## Sky, sun, clouds and rolling hills behind everything.
+## Sky, sun, clouds, hills with little round trees, and a soft mown lawn.
 static func backdrop(ci: CanvasItem, size: Vector2, t: float, horizon: float) -> void:
-	var top := Color("#7ec8f2")
-	var low := Color("#d4efff")
-	var bands := 12
+	var top := Color("#86cff5")
+	var low := Color("#e3f6ff")
+	var bands := 16
 	for i in bands:
-		var y0 := horizon * i / bands
-		ci.draw_rect(Rect2(0, y0, size.x, horizon / bands + 1), top.lerp(low, float(i) / bands))
-	# Sun.
-	var sun := Vector2(size.x - 110, 90)
-	for i in 12:
-		var a := t * 0.2 + TAU * i / 12
-		line(ci, sun + Vector2(cos(a), sin(a)) * 54, sun + Vector2(cos(a), sin(a)) * 72,
-			Color("#ffe066"), 7)
-	circle(ci, sun, 46, Color("#ffd23f"))
-	circle(ci, sun + Vector2(-14, -6), 4, Color("#2b2d42"))
-	circle(ci, sun + Vector2(14, -6), 4, Color("#2b2d42"))
-	ci.draw_arc(sun + Vector2(0, 4), 16, 0.3, PI - 0.3, 12, Color("#2b2d42"), 4, true)
+		var y0 := (horizon + 10) * i / bands
+		ci.draw_rect(Rect2(0, y0, size.x, (horizon + 10) / bands + 1), top.lerp(low, float(i) / bands))
+	# Sun with a soft glow.
+	var sun := Vector2(size.x - 110, 88)
+	for k in 4:
+		circle(ci, sun, 92 - k * 12 + sin(t * 1.5) * 3, Color(1, 0.95, 0.6, 0.08 + k * 0.02))
+	for i in 10:
+		var a := t * 0.15 + TAU * i / 10
+		ellipse(ci, sun + Vector2(cos(a), sin(a)) * 64, 11, 5, Color("#ffe27a"), a)
+	circle(ci, sun, 47, Color("#ffcf3a"))
+	circle(ci, sun + Vector2(-2, -3), 43, Color("#ffde5c"))
+	circle(ci, sun + Vector2(-14, -16), 10, Color(1, 1, 1, 0.35))
+	circle(ci, sun + Vector2(-14, -4), 4.5, Color("#5a3d2b"))
+	circle(ci, sun + Vector2(14, -4), 4.5, Color("#5a3d2b"))
+	circle(ci, sun + Vector2(-24, 6), 6, Color(1, 0.55, 0.5, 0.45))
+	circle(ci, sun + Vector2(24, 6), 6, Color(1, 0.55, 0.5, 0.45))
+	ci.draw_arc(sun + Vector2(0, 5), 12, 0.35, PI - 0.35, 12, Color("#5a3d2b"), 4, true)
 	# Clouds drift slowly across.
 	for i in 3:
-		var x := fmod(t * (10 + i * 4) + i * 420.0, size.x + 300) - 150
-		cloud(ci, Vector2(x, 70 + i * 55), 0.8 + i * 0.25)
-	# Hills.
-	_hill(ci, size, horizon - 30, Color("#9ad77a"), 0.004, 40.0, 1.3)
-	_hill(ci, size, horizon, Color("#7cc35a"), 0.006, 22.0, 0.0)
+		var x := fmod(t * (8 + i * 3) + i * 420.0, size.x + 300) - 150
+		cloud(ci, Vector2(x, 62 + i * 46), 0.75 + i * 0.2)
+	# Far hills with a row of round trees, then the near hill.
+	_hill(ci, size, horizon - 42, Color("#b6e3a0"), 0.0035, 34.0, 1.3)
+	for i in 14:
+		var x := fmod(i * 97.0 + 30.0, size.x + 40) - 20
+		var y := horizon - 42 + sin(x * 0.0035 + 1.3) * 34.0 + 4
+		_round_tree(ci, Vector2(x, y), 0.55 + 0.25 * fmod(i * 0.37, 1.0), i)
+	_hill(ci, size, horizon - 14, Color("#9fd884"), 0.005, 20.0, 4.0)
+	_hill(ci, size, horizon, Color("#8ccd6a"), 0.006, 14.0, 0.0)
+	lawn(ci, Rect2(0, horizon + 6, size.x, size.y - horizon - 6), t)
+
+
+## Soft mowing stripes, little grass marks and clover dotted over the lawn.
+static func lawn(ci: CanvasItem, r: Rect2, t: float) -> void:
+	var stripe := 64.0
+	var n := int(r.size.y / stripe) + 1
+	for i in n:
+		if i % 2 == 1:
+			ci.draw_rect(Rect2(r.position.x, r.position.y + i * stripe, r.size.x, stripe),
+				Color(1, 1, 0.85, 0.07))
+	var dark := Color("#6fb64f")
+	var light := Color("#a6df85")
+	var k := 0
+	var y := r.position.y + 18.0
+	while y < r.end.y:
+		var x := r.position.x + fmod(k * 53.0, 90.0)
+		while x < r.end.x:
+			var h := fmod(x * 12.9898 + y * 78.233, 1.0)
+			var p := Vector2(x + h * 40.0, y + fmod(h * 37.0, 18.0))
+			if h < 0.62:
+				# A soft little tuft of grass.
+				var tuft := Color(dark, 0.55)
+				ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, 0), p + Vector2(-5, -7),
+					p + Vector2(-2, -2), p + Vector2(0, -10), p + Vector2(2, -2), p + Vector2(5, -7),
+					p + Vector2(7, 0)]), tuft)
+			elif h < 0.8:
+				circle(ci, p, 3.2, light)
+				circle(ci, p + Vector2(3.5, 2), 2.6, light)
+			elif h < 0.86:
+				# A tiny white clover flower.
+				for j in 5:
+					var a := TAU * j / 5.0
+					circle(ci, p + Vector2(cos(a), sin(a)) * 3.2, 2.3, Color(1, 1, 1, 0.9))
+				circle(ci, p, 1.8, Color("#ffe27a"))
+			x += 86.0
+		y += 42.0
+		k += 1
+
+
+static func _round_tree(ci: CanvasItem, base: Vector2, s: float, i: int) -> void:
+	var greens := [Color("#6fbf5a"), Color("#5cae4e"), Color("#7fcb63")]
+	var g: Color = greens[i % 3]
+	ci.draw_rect(Rect2(base + Vector2(-3, -18) * s, Vector2(6, 18) * s), Color("#9a6b4f"))
+	circle(ci, base + Vector2(0, -36) * s, 22 * s, g.darkened(0.12))
+	circle(ci, base + Vector2(-2, -39) * s, 20 * s, g)
+	circle(ci, base + Vector2(-8, -46) * s, 7 * s, g.lightened(0.18))
 
 
 static func cloud(ci: CanvasItem, c: Vector2, s: float) -> void:
-	for d in [Vector2(-30, 6), Vector2(0, -8), Vector2(30, 6), Vector2(0, 10)]:
-		circle(ci, c + d * s, 26 * s, Color(1, 1, 1, 0.92))
+	var shade := Color("#dcecf7")
+	for d in [Vector2(-34, 8), Vector2(-10, -6), Vector2(16, -12), Vector2(38, 6), Vector2(0, 10)]:
+		circle(ci, c + d * s + Vector2(0, 5) * s, 24 * s, shade)
+	for d in [Vector2(-34, 8), Vector2(-10, -6), Vector2(16, -12), Vector2(38, 6), Vector2(0, 10)]:
+		circle(ci, c + d * s, 23 * s, Color.WHITE)
+	ci.draw_rect(Rect2(c + Vector2(-34, 12) * s, Vector2(72, 18) * s), Color.WHITE)
+	ci.draw_rect(Rect2(c + Vector2(-50, 24) * s, Vector2(104, 8) * s), shade)
 
 
 static func _hill(ci: CanvasItem, size: Vector2, y: float, col: Color, freq: float, amp: float,

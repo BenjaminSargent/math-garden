@@ -91,5 +91,5 @@ func _draw_bubble() -> void:
 	var tip_in := PackedVector2Array([Vector2(bubble_side * 4, -4), tip[1] + Vector2(3, -3), tip[2] + Vector2(-3, -3)])
 	draw_colored_polygon(tip_in, Color(1, 1, 1, 0.97 * a))
 	draw_multiline_string(font, local + pad + Vector2(0, fs * 0.95), _bubble, HORIZONTAL_ALIGNMENT_CENTER,
-		width, fs, -1, Color(0.27, 0.18, 0.12, a))
+		text_size.x + 1, fs, -1, Color(0.27, 0.18, 0.12, a))
 	draw_set_transform(Vector2.ZERO)

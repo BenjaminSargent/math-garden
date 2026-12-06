@@ -194,7 +194,10 @@ func _build() -> void:
 
 	# Toolbar.
 	var bar := Panel.new()
-	bar.add_theme_stylebox_override("panel", Game.style(Color("#fff8ec"), 30, 5, Color("#e6c79c")))
+	var bar_st := Game.style(Color("#fff7e6"), 30, 5, Color("#ecd1a6"))
+	bar_st.border_width_bottom = 10
+	bar_st.border_color = Color("#e2c08e")
+	bar.add_theme_stylebox_override("panel", bar_st)
 	Game.place(bar, Control.PRESET_BOTTOM_WIDE, Vector2(12, -TOOLBAR_H), Vector2(-24, TOOLBAR_H - 10))
 	bar.offset_right = -12
 	add_child(bar)
@@ -1161,11 +1164,6 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	Art.backdrop(self, size, t, HORIZON)
 	var r := garden_rect()
-	# A few grass tufts so the lawn isn't flat.
-	for i in 26:
-		var gp := Vector2(fmod(i * 173.0, r.size.x) + r.position.x, fmod(i * 97.0, r.size.y) + r.position.y)
-		for k in 3:
-			Art.line(self, gp + Vector2(k * 5 - 5, 0), gp + Vector2(k * 7 - 7, -10), Color("#6ab04c"), 3)
 	if is_picture():
 		Pictures.draw_template(self, Game.data.page, Pictures.fit(r),
 			Game.data.pictures_done.has(Game.data.page), t)
@@ -1221,9 +1219,21 @@ func _draw_sign() -> void:
 	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var c := Vector2(size.x / 2 - 10, 46)
 	var w := maxf(tw + 50, 200.0)
-	draw_rect(Rect2(c.x - w / 2 + 20, c.y + 20, 10, HORIZON - c.y - 10), Color("#8a5a44"))
-	draw_rect(Rect2(c.x + w / 2 - 30, c.y + 20, 10, HORIZON - c.y - 10), Color("#8a5a44"))
-	draw_style_box(Game.style(Color("#c98b4a"), 14, 4, Color("#8a5a44")), Rect2(c.x - w / 2, c.y - 28, w, 56))
+	for px in [c.x - w / 2 + 20, c.x + w / 2 - 32]:
+		draw_style_box(Game.style(Color("#8a5a44"), 5), Rect2(px, c.y + 20, 12, HORIZON - c.y - 6))
+		draw_rect(Rect2(px + 2, c.y + 22, 3, HORIZON - c.y - 12), Color(1, 1, 1, 0.12))
+	var board := Rect2(c.x - w / 2, c.y - 28, w, 56)
+	var wood := Game.style(Color("#d39a5c"), 16, 0)
+	wood.border_width_bottom = 7
+	wood.border_color = Color("#9c6338")
+	draw_style_box(wood, board)
+	for k in 2:  # wood grain
+		var gy := board.position.y + 16 + k * 18
+		draw_line(Vector2(board.position.x + 18 + k * 30, gy), Vector2(board.end.x - 40 + k * 14, gy),
+			Color(0.55, 0.32, 0.15, 0.22), 2.5, true)
+	for nx in [board.position.x + 12, board.end.x - 12]:
+		Art.circle(self, Vector2(nx, board.position.y + 12), 3.5, Color("#8a5a44"))
+		Art.circle(self, Vector2(nx - 1, board.position.y + 11), 1.2, Color(1, 1, 1, 0.4))
 	draw_string_outline(font, Vector2(c.x - tw / 2, c.y + 11), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 		6, Color("#6b4226"))
 	draw_string(font, Vector2(c.x - tw / 2, c.y + 11), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,

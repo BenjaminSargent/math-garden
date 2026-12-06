@@ -194,12 +194,21 @@ static func draw_template(ci: CanvasItem, id: String, xf: Transform2D, done := f
 	var k := xf.get_scale().x
 	for reg in regs:
 		var pts: PackedVector2Array = xf * (reg.pts as PackedVector2Array)
-		var line_col := Color("#fff4a3") if done else Color(0.22, 0.4, 0.18, 0.55)
-		var w := maxf(1.5, (5.0 if done else 3.5) * k)
+		if done:
+			var closed := pts.duplicate()
+			closed.append(pts[0])
+			ci.draw_polyline(closed, Color("#fff4a3"), maxf(1.5, 5.0 * k), true)
+			continue
+		# A row of soft round dots, evenly spaced along the outline.
+		var gap := maxf(4.0, 15.0 * k)
+		var r := maxf(1.0, 2.6 * k)
+		var carry := 0.0
 		for i in pts.size():
 			var a := pts[i]
 			var b := pts[(i + 1) % pts.size()]
-			if done:
-				ci.draw_line(a, b, line_col, w, true)
-			else:
-				ci.draw_dashed_line(a, b, line_col, w, 10.0 * k + 2.0, true, true)
+			var seg := a.distance_to(b)
+			var d := carry
+			while d < seg:
+				ci.draw_circle(a.lerp(b, d / seg), r, Color(0.36, 0.5, 0.25, 0.7), true, -1.0, true)
+				d += gap
+			carry = d - seg
