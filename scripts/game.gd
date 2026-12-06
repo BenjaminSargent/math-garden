@@ -162,6 +162,11 @@ func reset_garden() -> void:
 	save_data()
 
 
+## The published version, e.g. "1.7" (set by tools/publish_web.sh).
+func version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "dev"))
+
+
 func setting(key: String) -> Variant:
 	return data.settings[key]
 

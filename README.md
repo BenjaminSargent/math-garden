@@ -59,6 +59,9 @@ After changing the game, rebuild and republish with:
 ```bash
 ~/math-garden/tools/publish_web.sh
 ```
+Each publish gets the next version number (shown small under the gear, and in Grown-up
+Settings). The game checks for a newer version when it opens and every 5 minutes; if
+there is one, a "New version! Tap to update" button appears on the garden screen.
 
 ## Self-test
 Checks thousands of generated problems, plays a full round, and saves a screenshot of

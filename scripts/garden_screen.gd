@@ -53,6 +53,7 @@ var _tool_btns: Dictionary = {}
 var _options: Control
 var _gear_hold: Tween
 var _overlay: Control
+var _update_btn: Button
 
 
 func _ready() -> void:
@@ -63,6 +64,7 @@ func _ready() -> void:
 	_build()
 	_select_tool("flower")
 	_greet()
+	_start_update_checks()
 
 
 func _reset_fx() -> void:
@@ -380,6 +382,40 @@ func _toast_msg(text: String, secs := 2.0) -> void:
 	var tw := _toast.create_tween()
 	tw.tween_interval(secs)
 	tw.tween_property(_toast, "modulate:a", 0.0, 0.5)
+
+
+# ------------------------------------------------------------------ updates
+
+## On the web, look for a newer published version now and every few minutes.
+## If there is one, show a button that reloads the page into it.
+func _start_update_checks() -> void:
+	_update_btn = Game.button("New version! Tap to update", Color("#00b894"), 22)
+	Game.place(_update_btn, Control.PRESET_TOP_RIGHT, Vector2(-350, 106), Vector2(330, 52))
+	_update_btn.visible = false
+	_update_btn.pressed.connect(func() -> void:
+		Game.save_data()
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("window.location.reload()"))
+	add_child(_update_btn)
+	if not OS.has_feature("web"):
+		return
+	var req := HTTPRequest.new()
+	add_child(req)
+	req.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+			return
+		var info: Variant = JSON.parse_string(body.get_string_from_utf8())
+		if info is Dictionary and str(info.get("version", "")) not in ["", Game.version()]:
+			_update_btn.visible = true)
+	var check := func() -> void:
+		if req.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+			req.request("version.json?t=%d" % Time.get_unix_time_from_system())
+	check.call()
+	var timer := Timer.new()
+	timer.wait_time = 300.0
+	timer.autostart = true
+	timer.timeout.connect(check)
+	add_child(timer)
 
 
 # ------------------------------------------------------------------ picture book
@@ -794,6 +830,7 @@ func _draw() -> void:
 	var bp := Vector2(size.x * 0.5 + sin(t * 0.37) * size.x * 0.35, r.position.y + 20 + sin(t * 0.83) * 40)
 	Art.bee(self, bp, 1.1, Color("#ffd23f"), t)
 	_draw_sign()
+	_draw_version()
 	for p in _parts:
 		var k: float = p.life / p.max
 		var col: Color = p.col
@@ -838,3 +875,11 @@ func _draw_sign() -> void:
 	var star_c := bar.end + Vector2(18, -13)
 	draw_colored_polygon(Art.star_pts(star_c, 17, 7.5), Color("#ffb627") if done else Color(1, 1, 1, 0.8))
 	draw_colored_polygon(Art.star_pts(star_c, 12, 5.5), Color("#ffd23f") if done else Color("#e6e9eb"))
+
+
+func _draw_version() -> void:
+	var font := get_theme_default_font()
+	var text := "v" + Game.version()
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	draw_string(font, Vector2(size.x - w - 18, 96), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
+		Color(0.2, 0.3, 0.4, 0.7))

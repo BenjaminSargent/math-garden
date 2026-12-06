@@ -35,6 +35,10 @@ func _ready() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	top.add_child(title)
+	var ver := _text("Version %s" % Game.version(), 22, Color("#4a5a6a"))
+	ver.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ver.custom_minimum_size = Vector2(150, 0)
+	top.add_child(ver)
 	var back := Game.button("Done", Color("#59b84f"), 30, Vector2(160, 64))
 	back.pressed.connect(func() -> void:
 		Game.save_data()
