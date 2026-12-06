@@ -82,7 +82,7 @@ func _greet() -> void:
 	elif Game.items().is_empty():
 		var nm: String = Pictures.NAMES[page]
 		_toast_msg("Color in the %s with flowers! Tap inside the dotted lines." % nm, 4.5)
-		Game.say("Let's make a %s! Color it in with flowers. Tap inside the dotted lines." % nm)
+		Game.say(Game.line_picture_start(nm))
 
 
 func is_picture() -> bool:
@@ -308,7 +308,7 @@ func _size_column() -> VBoxContainer:
 		b.pressed.connect(func() -> void:
 			Game.play("tap", 1.3 - i * 0.2)
 			size_i = i
-			Game.say(["Small", "Medium", "Big"][i])
+			Game.say(Game.SIZE_WORDS[i])
 			_rebuild_options())
 		col.add_child(b)
 	return col
@@ -587,10 +587,10 @@ func _celebrate(page: String, next: String) -> void:
 			"life": 2.2, "max": 2.2, "col": col, "kind": "star",
 		})
 	var nm: String = Pictures.NAMES[page]
-	var line := "You finished the %s! It looks beautiful!" % nm
+	var lines := [Game.line_picture_done(nm)]
 	if next != "":
-		line += " You unlocked the %s picture!" % Pictures.NAMES[next]
-	Game.say(line)
+		lines.append(Game.line_picture_unlocked(Pictures.NAMES[next]))
+	Game.say(lines)
 	await get_tree().create_timer(1.2).timeout
 	if not is_inside_tree():
 		return
@@ -701,7 +701,7 @@ func _tap(p: Vector2) -> void:
 			if int(Game.data.seeds) <= 0:
 				Game.play("again")
 				_toast_msg("Out of seeds! Tap Grow Seeds to get more.", 2.5)
-				Game.say("Out of seeds! Tap Grow Seeds to get more.")
+				Game.say(Game.OUT_OF_SEEDS)
 				Game.boing(_grow_btn, 0.25)
 				return
 			if Game.items().size() >= MAX_ITEMS:

@@ -71,6 +71,9 @@ func _ready() -> void:
 	load_data()
 	_build_theme()
 	_build_sounds()
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.finished.connect(_on_voice_finished)
+	add_child(_voice_player)
 	for i in 6:
 		var p := AudioStreamPlayer.new()
 		p.volume_db = -6.0
@@ -105,7 +108,6 @@ func default_data() -> Dictionary:
 			"voice": true,
 			"sound": true,
 			"garden_name": "My Garden",
-			"voice_id": "",
 		},
 	}
 
@@ -329,21 +331,21 @@ func problem_from_key(key: String) -> Dictionary:
 			p.answer = a * b
 			p.text = "%d × %d" % [rows, cols]
 			p.words = "%d %s of %d flowers" % [rows, "row" if rows == 1 else "rows", cols]
-			p.say = "%d rows of %d. What is %d times %d?" % [rows, cols, rows, cols]
+			p.say = line_mul(rows, cols)
 		"add":
 			p.a = a
 			p.b = b
 			p.answer = a + b
 			p.text = "%d + %d" % [a, b]
 			p.words = "%d bees and %d more bees fly in" % [a, b]
-			p.say = "%d bees, and %d more bees fly in. What is %d plus %d?" % [a, b, a, b]
+			p.say = line_add(a, b)
 		"sub":
 			p.a = a
 			p.b = b
 			p.answer = a - b
 			p.text = "%d − %d" % [a, b]
 			p.words = "%d carrots. Bunny eats %d!" % [a, b]
-			p.say = "%d carrots. Bunny eats %d. What is %d minus %d?" % [a, b, a, b]
+			p.say = line_sub(a, b)
 	p.choices = _choices(p)
 	return p
 
@@ -471,83 +473,146 @@ func table_stars(t: int) -> int:
 
 
 # ---------------------------------------------------------------- speech
+# Every spoken line is a recording in assets/voice/, made ahead of time by
+# tools/make_voice.py, so it sounds the same on every device. A line's file name
+# comes from its text (voice_key). Lines with no recording of their own (for example
+# 47 + 38) are stitched together from pieces: numbers and the words between them.
 
-## Warm, natural voices, best first. Premium/Enhanced versions win when installed.
-const NICE_VOICES := ["Ava", "Zoe", "Nicky", "Allison", "Samantha", "Susan", "Joelle", "Karen",
-	"Catherine", "Moira", "Martha", "Serena", "Kate", "Tessa", "Evan", "Nathan", "Daniel", "Tom"]
-## Novelty and robotic voices that come with Macs and iPads.
-const SILLY_VOICES := ["Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos",
-	"Wobble", "Deranged", "Fred", "Good News", "Jester", "Hysterical", "Junior", "Organ",
-	"Superstar", "Princess", "Ralph", "Trinoids", "Whisper", "Zarvox", "Grandma", "Grandpa",
-	"Rocko", "Eddy", "Flo", "Reed", "Sandy", "Shelley", "Kathy"]
+const VOICE_DIR := "res://assets/voice/"
+const LINE_GAP := 0.18  # pause between separate lines, seconds
+
+var _voice_player: AudioStreamPlayer
+var _voice_queue: Array = []  # [{stream, gap}]
+var _voice_cache: Dictionary = {}
 
 
-## English voices worth using, best first: [{id, name}].
-func voice_choices() -> Array:
+## File key for a line of speech (must match tools/voice_lines.gd).
+static func voice_key(text: String) -> String:
+	var t := text.strip_edges().to_lower()
+	while "  " in t:
+		t = t.replace("  ", " ")
+	return t.md5_text().substr(0, 16)
+
+
+## Splits a line into numbers and the word runs between them.
+static func voice_chunks(text: String) -> Array:
 	var out: Array = []
-	for v in DisplayServer.tts_get_voices():
-		var lang := String(v.get("language", "")).replace("_", "-")
-		var vname := String(v.get("name", ""))
-		if not lang.begins_with("en"):
-			continue
-		var silly := false
-		for s in SILLY_VOICES:
-			if vname.begins_with(s) or String(v.id).contains("." + s):
-				silly = true
-		if silly:
-			continue
-		var score := 50.0
-		for i in NICE_VOICES.size():
-			if vname.begins_with(NICE_VOICES[i]):
-				score = i
-				break
-		if "Premium" in vname:
-			score -= 30
-		elif "Enhanced" in vname:
-			score -= 20
-		if lang != "en-US":
-			score += 6
-		out.append({"id": String(v.id), "name": vname, "score": score})
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score < b.score)
+	var re := RegEx.create_from_string("\\d+")
+	var pos := 0
+	for m in re.search_all(text):
+		_add_chunk(out, text.substr(pos, m.get_start() - pos))
+		out.append(m.get_string())
+		pos = m.get_end()
+	_add_chunk(out, text.substr(pos))
 	return out
 
 
-func set_voice(id: String) -> void:
-	data.settings.voice_id = id
-	_voice_id = id
+static func _add_chunk(out: Array, piece: String) -> void:
+	var p := piece.strip_edges()
+	# Skip bits that are only punctuation.
+	if RegEx.create_from_string("[a-zA-Z]").search(p) != null:
+		out.append(p)
 
 
-func current_voice_name() -> String:
-	_pick_voice()
-	for v in voice_choices():
-		if v.id == _voice_id:
-			return v.name
-	return "Default"
+func _voice_clip(text: String) -> AudioStream:
+	var key := voice_key(text)
+	if _voice_cache.has(key):
+		return _voice_cache[key]
+	var path := VOICE_DIR + key + ".ogg"
+	var clip: AudioStream = load(path) if ResourceLoader.exists(path) else null
+	_voice_cache[key] = clip
+	return clip
 
 
-func _pick_voice() -> void:
-	if _voice_id != "":
-		return
-	var choices := voice_choices()
-	if choices.is_empty():
-		return  # web voices load late; try again next time
-	var saved: String = data.settings.get("voice_id", "")
-	for v in choices:
-		if v.id == saved:
-			_voice_id = saved
-			return
-	_voice_id = choices[0].id
-
-
-func say(text: String) -> void:
+## Speaks one line, or a list of lines one after another. Interrupts what was playing.
+func say(lines: Variant) -> void:
 	if not data.settings.voice or test_mode:
 		return
-	_pick_voice()
-	if _voice_id == "":
+	_voice_queue.clear()
+	_voice_player.stop()
+	var list: Array = lines if lines is Array else [lines]
+	for line: String in list:
+		var whole := _voice_clip(line)
+		if whole:
+			_voice_queue.append({"stream": whole, "gap": LINE_GAP})
+			continue
+		for piece in voice_chunks(line):
+			var c := _voice_clip(piece)
+			if c:
+				_voice_queue.append({"stream": c, "gap": 0.02})
+	_voice_next()
+
+
+func _voice_next() -> void:
+	if _voice_queue.is_empty() or _voice_player.playing:
 		return
-	DisplayServer.tts_stop()
-	# A touch higher and slower than normal sounds friendlier for kids.
-	DisplayServer.tts_speak(text, _voice_id, 80, 1.08, 0.9)
+	var item: Dictionary = _voice_queue.pop_front()
+	_voice_player.stream = item.stream
+	_voice_player.play()
+	_voice_player.set_meta("gap", item.gap)
+
+
+func _on_voice_finished() -> void:
+	var gap: float = _voice_player.get_meta("gap", 0.0)
+	if gap > 0.03:
+		await get_tree().create_timer(gap).timeout
+	_voice_next()
+
+
+# ---- The game's lines. Kept here so tools/voice_lines.gd can list them all.
+
+const SAMPLE_LINE := "Hi! Let's grow a garden. 3 rows of 4 is 12!"
+const COUNT_TOGETHER := "Let's count together!"
+const SO_WHAT := "So, what's the answer?"
+const OUT_OF_SEEDS := "Out of seeds! Tap Grow Seeds to get more."
+const SIZE_WORDS := ["Small", "Medium", "Big"]
+
+
+static func line_mul(rows: int, cols: int) -> String:
+	return "%d rows of %d. What is %d times %d?" % [rows, cols, rows, cols]
+
+
+static func line_add(a: int, b: int) -> String:
+	return "%d bees, and %d more bees fly in. What is %d plus %d?" % [a, b, a, b]
+
+
+static func line_sub(a: int, b: int) -> String:
+	return "%d carrots. Bunny eats %d. What is %d minus %d?" % [a, b, a, b]
+
+
+static func line_answer(p: Dictionary) -> String:
+	match p.op:
+		"mul": return "%d times %d equals %d!" % [p.rows, p.cols, p.answer]
+		"add": return "%d plus %d equals %d!" % [p.a, p.b, p.answer]
+		_: return "%d minus %d equals %d!" % [p.a, p.b, p.answer]
+
+
+static func line_start_at(n: int) -> String:
+	return "Start at %d" % n
+
+
+static func line_seeds(n: int) -> String:
+	return "You grew %d seeds!" % n
+
+
+static func line_unlocked_item(name: String) -> String:
+	return "And you unlocked the %s!" % name
+
+
+static func line_locked_table(n: int) -> String:
+	return "Keep growing to unlock times %d!" % n
+
+
+static func line_picture_start(name: String) -> String:
+	return "Let's make a %s! Color it in with flowers. Tap inside the dotted lines." % name
+
+
+static func line_picture_done(name: String) -> String:
+	return "You finished the %s! It looks beautiful!" % name
+
+
+static func line_picture_unlocked(name: String) -> String:
+	return "You unlocked the %s picture!" % name
 
 
 # ---------------------------------------------------------------- sound

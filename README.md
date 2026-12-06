@@ -24,10 +24,8 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
   decoration for finishing (16 to collect). A picture takes roughly 1-3 rounds of seeds.
 - A wrong answer never scolds: the button wobbles and the picture counts it out with her.
   Problems she missed come back more often later.
-- Problems are read aloud in a natural voice (Siri's "Nicky" on a Mac, "Samantha" or an
-  Enhanced voice on iPad). Grown-ups can pick another voice and "Try it" in settings.
-  iPad tip: Settings > Accessibility > Spoken Content > Voices > English lets you download
-  free "Enhanced" voices (Ava and Zoe sound best), and the game picks them up automatically.
+- Problems are read aloud by a recorded voice built into the game ("Isabella", a British
+  voice from the open-source Kokoro TTS model), so it sounds the same on every device.
 
 ## Adaptive difficulty (behind the scenes)
 Each skill (×, +, −) keeps her last 10-20 first-try answers. At 95%+ right it steps up a
@@ -40,8 +38,19 @@ The numbers live at the top of `scripts/game.gd` (`ADAPT_*`, `MUL_LADDER`, `RANG
 
 ## Grown-up settings
 Press and **hold** the gear on the garden screen. Turn automatic difficulty off to pick
-times tables and ranges yourself; choose read-aloud, sound and voice; rename the Free
+times tables and ranges yourself; turn read-aloud and sounds on or off, and "Try it" to hear the voice; rename the Free
 Garden; see her current level, accuracy and tricky facts; or reset.
+
+## Re-recording the voice
+The clips live in `assets/voice/` (one small OGG per line). After changing any spoken
+text in `scripts/game.gd`, or to switch voices:
+```bash
+cd ~/math-garden
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tools/voice_lines.gd
+build/voice-env/bin/python tools/make_voice.py bf_isabella
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import
+```
+Lines without their own clip are stitched together from number and word pieces.
 
 ## Run it
 Open the folder in Godot and press F5, or:

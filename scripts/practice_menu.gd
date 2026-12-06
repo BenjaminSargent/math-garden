@@ -106,7 +106,7 @@ func _table_button(n: int) -> Button:
 		b.pressed.connect(func() -> void:
 			Game.play("again")
 			Game.wobble(b)
-			Game.say("Keep growing to unlock times %d!" % n))
+			Game.say(Game.line_locked_table(n)))
 	return b
 
 

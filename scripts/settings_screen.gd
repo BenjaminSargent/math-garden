@@ -130,38 +130,16 @@ func _ready() -> void:
 
 func _voice_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var choices := Game.voice_choices()
-	var name_label := _text(Game.current_voice_name(), 28, Color("#2b4a6b"))
-	name_label.custom_minimum_size = Vector2(300, 56)
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var step := func(dir: int) -> void:
-		if choices.is_empty():
-			return
-		var i := 0
-		for k in choices.size():
-			if choices[k].name == name_label.text:
-				i = k
-		i = posmod(i + dir, choices.size())
-		Game.set_voice(choices[i].id)
-		name_label.text = choices[i].name
-		Game.play("tap")
-		Game.say("Hi! Let's grow a garden. 3 rows of 4 is 12!")
-	var prev := Game.button("<", Color("#4c9aff"), 30, Vector2(64, 56))
-	prev.pressed.connect(step.bind(-1))
-	var next := Game.button(">", Color("#4c9aff"), 30, Vector2(64, 56))
-	next.pressed.connect(step.bind(1))
+	row.add_theme_constant_override("separation", 14)
 	var test := Game.button("Try it", Color("#ffb627"), 26, Vector2(130, 56))
 	test.pressed.connect(func() -> void:
 		Game.play("tap")
-		Game.say("Hi! Let's grow a garden. 3 rows of 4 is 12!"))
-	row.add_child(prev)
-	row.add_child(name_label)
-	row.add_child(next)
+		Game.say(Game.SAMPLE_LINE))
 	row.add_child(test)
-	if choices.is_empty():
-		name_label.text = "Default voice"
+	var note := _text("The voice is built into the game, so it sounds the same on every device.", 22,
+		Color("#4a5a6a"))
+	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(note)
 	return row
 
 

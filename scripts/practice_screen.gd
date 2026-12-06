@@ -192,23 +192,24 @@ func _on_answer(b: Button, value: int) -> void:
 		Game.boing(b, 0.25)
 		var word: String = Game.PRAISE[Game.rand().randi_range(0, Game.PRAISE.size() - 1)]
 		_show_praise(word)
-		Game.say("%s %s equals %d!" % [word, p.text.replace("×", "times").replace("−", "minus").replace("+", "plus"), p.answer])
+		Game.say([word, Game.line_answer(p)])
 		get_tree().create_timer(2.2).timeout.connect(_next)
 	else:
 		tries += 1
 		Game.play("again")
 		b.disabled = true
 		Game.wobble(b)
-		_show_praise("Let's count together!", Color("#ffffff"), Color("#4c9aff"), 52)
+		_show_praise(Game.COUNT_TOGETHER, Color("#ffffff"), Color("#4c9aff"), 52)
+		Game.say(Game.COUNT_TOGETHER)
 		if not _visual.counting:
-			get_tree().create_timer(0.6).timeout.connect(func() -> void:
+			get_tree().create_timer(1.5).timeout.connect(func() -> void:
 				if is_inside_tree() and not busy:
 					_visual.start_count())
 
 
 func _on_count_done() -> void:
 	if not busy:
-		Game.say("So, %s equals?" % problems[index].text.replace("×", "times").replace("−", "minus").replace("+", "plus"))
+		Game.say(Game.SO_WHAT)
 
 
 func _show_praise(text: String, col := Color("#fff4a3"), outline := Color("#d1495b"), fs := 84) -> void:
@@ -285,9 +286,9 @@ func _show_summary(unlock: String, level_msg: String) -> void:
 				g, tt, sin(tt * 2) * 0.05), Vector2(0, 190))
 		box.add_child(preview)
 		box.add_child(Game.label(Game.NICE_NAMES[unlock], 44, Color("#9b5de5"), Color.WHITE))
-		Game.say("You grew %d seeds! And you unlocked the %s!" % [seeds_earned, Game.NICE_NAMES[unlock]])
+		Game.say([Game.line_seeds(seeds_earned), Game.line_unlocked_item(Game.NICE_NAMES[unlock])])
 	else:
-		Game.say("You grew %d seeds!" % seeds_earned)
+		Game.say(Game.line_seeds(seeds_earned))
 	if level_msg != "":
 		box.add_child(Game.label(level_msg, 30, Color("#00a07a"), Color.WHITE))
 

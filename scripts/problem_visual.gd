@@ -102,7 +102,7 @@ func _count_step(index: int, text: String, n: int, start_word: bool) -> void:
 	bubbles[index] = text
 	lit[index] = true
 	Game.play("tick", pow(2.0, minf(n, 14) / 12.0))
-	Game.say(("Start at " + text) if start_word else text)
+	Game.say(Game.line_start_at(int(text)) if start_word else text)
 
 
 # ------------------------------------------------------------------ drawing
