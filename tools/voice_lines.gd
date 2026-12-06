@@ -49,6 +49,16 @@ func _initialize() -> void:
 		add.call(G.line_picture_unlocked(nm))
 	for t in [G.SAMPLE_LINE, G.COUNT_TOGETHER, G.SO_WHAT, G.OUT_OF_SEEDS]:
 		add.call(t)
+	# Biscuit the cat.
+	for t in [G.CAT_HELLO, G.CAT_TAP_ME, G.CAT_MY_THINGS, G.CAT_LOCKED, G.CAT_LEVEL_UP, G.CAT_PLAN,
+			G.CAT_PICTURE_DONE]:
+		add.call(t)
+	for list in [G.CAT_MENU, G.CAT_TRY, G.CAT_PLANT, G.CAT_STREAK.values()]:
+		for t in list:
+			add.call(t)
+	for r in Cat.REWARDS:
+		add.call(r.name)
+		add.call(r.says)
 
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
 	var f := FileAccess.open("res://build/voice_lines.json", FileAccess.WRITE)

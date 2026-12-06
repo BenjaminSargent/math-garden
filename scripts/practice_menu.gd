@@ -30,8 +30,9 @@ func _build() -> void:
 		go_garden.emit())
 	add_child(home)
 
-	var title := Game.label("What shall we grow today?", 56, Color.WHITE, Color("#2b5c8a"))
-	Game.place(title, Control.PRESET_TOP_WIDE, Vector2(0, 90), Vector2(0, 70))
+	var title := Game.label("What shall we grow today?", 52, Color.WHITE, Color("#2b5c8a"))
+	Game.place(title, Control.PRESET_TOP_WIDE, Vector2(0, 92), Vector2(0, 70))
+	title.offset_right = -150
 	add_child(title)
 
 	var cards := HBoxContainer.new()
@@ -43,6 +44,15 @@ func _build() -> void:
 	cards.add_child(_card("Busy Bees", "+", Color("#f0a500"), "add", _icon_add))
 	cards.add_child(_card("Bunny Snacks", "−", Color("#4c9aff"), "sub", _icon_sub))
 	cards.add_child(_card("Garden Mix", "× + −", Color("#9b5de5"), "mix", _icon_mix))
+
+	# Biscuit waves from on top of the last card.
+	var cat := CatView.make(0.85)
+	Game.place(cat, Control.PRESET_TOP_RIGHT, Vector2(-176, 60), Vector2(150, 136))
+	add_child(cat)
+	cat.react("wave", 2.6)
+	get_tree().create_timer(0.35).timeout.connect(func() -> void:
+		if is_inside_tree():
+			Game.say(Game.CAT_MENU[Game.rand().randi_range(0, Game.CAT_MENU.size() - 1)]))
 
 	var sub := Game.label("Or practise one times table:", 32, Color.WHITE, Color("#2e7d32"))
 	Game.place(sub, Control.PRESET_TOP_WIDE, Vector2(0, 500), Vector2(0, 44))

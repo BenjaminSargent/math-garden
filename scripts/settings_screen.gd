@@ -157,6 +157,7 @@ func _progress_text() -> String:
 			tricky.append([int(st.wrong) - int(st.streak), k])
 	if right + wrong > 0:
 		lines.append("Right on the first try: %d%%" % roundi(100.0 * right / (right + wrong)))
+	lines.append("Biscuit the cat: level %d of %d" % [Game.cat_level(), Cat.LEVEL_AT.size()])
 	var lv: Dictionary = Game.data.adapt
 	lines.append("Current level:  × rung %d of %d,  + up to %d,  − up to %d" % [int(lv.mul.level) + 1,
 		Game.MUL_LADDER.size(), int(Game.data.settings.add_max), int(Game.data.settings.get("sub_max", 20))])

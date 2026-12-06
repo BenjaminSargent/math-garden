@@ -27,6 +27,31 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
 - Problems are read aloud by a recorded voice built into the game ("Isabella", a British
   voice from the open-source Kokoro TTS model), so it sounds the same on every device.
 
+## Biscuit the cat
+Biscuit, an orange tabby, gardens alongside her. Biscuit narrates every line (her mouth moves
+with the voice), hops for right answers, cheers on streaks, encourages after misses, waves
+from the menu, compliments the garden now and then, and celebrates finished pictures.
+Tap Biscuit in the garden to open **Biscuit's Things**.
+
+Every correct problem counts toward Biscuit's level (12, 30, 54, 84, 120, 162, 210, 264,
+324, 390 problems). Each level brings one reward, celebrated on the end-of-round card:
+
+| Level | Reward | What it does |
+|---|---|---|
+| 2 | Sun Hat | wear it |
+| 3 | Seed Bag | tool: one tap plants a bunch of five flowers |
+| 4 | Polka Dot Scarf | wear it |
+| 5 | Garden Plan | tool: the Plan button sparkles where a picture still needs flowers |
+| 6 | Star Sunglasses | wear it |
+| 7 | Wheelbarrow | tool: adds a Giant flower size |
+| 8 | Flower Crown | wear it |
+| 9 | Flower Brush | tool: drag a finger to paint rows of flowers |
+| 10 | Rain Boots | wear it |
+| 11 | Gold Medal | wear it |
+
+New things go straight on. In Biscuit's Things she can tap to swap them (one per head,
+neck, face, feet). The levels and rewards live in `scripts/cat.gd`.
+
 ## Adaptive difficulty (behind the scenes)
 Each skill (×, +, −) keeps her last 10-20 first-try answers. At 95%+ right it steps up a
 notch; under 80% it steps down a notch; then it starts counting fresh. Changes take
@@ -82,6 +107,7 @@ every screen to `build/shots/` (never touches the real save):
 ## Files
 - `scripts/game.gd`: save data, problem maker, levels, sounds (made in code), read-aloud.
 - `scripts/art.gd`: all the art, drawn with shapes (no image files).
+- `scripts/cat.gd`: Biscuit's drawing, levels and rewards; `scripts/cat_view.gd` puts her on screen.
 - `scripts/pictures.gd`: the coloring-book pictures (add your own: a list of shapes and colors).
 - `scripts/garden_screen.gd`, `practice_menu.gd`, `practice_screen.gd`,
   `problem_visual.gd`, `settings_screen.gd`, `main.gd`.

@@ -33,6 +33,8 @@ var petal_i := 0
 var center_i := 0
 var decor_i := 2
 var size_i := 1
+## How a tap plants flowers: one, a bunch (seed bag) or painted with the flower brush.
+var plant_mode := "one"
 
 var t := 0.0
 var _fx: Array = []  # per item: {born, wiggle}
@@ -54,6 +56,14 @@ var _options: Control
 var _gear_hold: Tween
 var _overlay: Control
 var _update_btn: Button
+var _cat: CatView
+var _plan_btn: Button
+var _plan_until := -10.0
+var _plan_pts: Array = []
+var _painting := false
+var _last_paint := Vector2.ZERO
+var _plants_since_chat := 0
+var _last_chat := -100.0
 
 
 func _ready() -> void:
@@ -76,6 +86,17 @@ func _reset_fx() -> void:
 
 func _greet() -> void:
 	var page: String = Game.data.page
+	if not bool(Game.data.cat.met):
+		Game.data.cat.met = true
+		Game.cat_new_rewards()  # anything she has already earned goes straight on
+		Game.save_data()
+		_cat.react("wave", 4.0)
+		_cat.bubble(Game.CAT_HELLO, 4.5)
+		Game.say([Game.CAT_HELLO, Game.CAT_TAP_ME])
+		get_tree().create_timer(4.6).timeout.connect(func() -> void:
+			if is_inside_tree():
+				_cat.bubble(Game.CAT_TAP_ME, 3.0))
+		return
 	if page == "free":
 		if Game.items().is_empty():
 			_toast_msg("Pick a flower and a color, then tap the grass to plant!", 4.0)
@@ -206,6 +227,21 @@ func _build() -> void:
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toast)
 
+	# Biscuit, on the lawn by the toolbar. Tap her to see her things.
+	_cat = CatView.make(0.92, true)
+	Game.place(_cat, Control.PRESET_BOTTOM_LEFT, Vector2(6, -TOOLBAR_H - 146), Vector2(140, 142))
+	_cat.tapped.connect(func() -> void:
+		Game.play("pop")
+		_open_wardrobe())
+	add_child(_cat)
+
+	# Her garden plan (a tool she earns) sparkles where flowers are still needed.
+	_plan_btn = Game.button("Plan", Color("#00b894"), 24)
+	Game.place(_plan_btn, Control.PRESET_BOTTOM_LEFT, Vector2(150, -TOOLBAR_H - 66), Vector2(100, 54))
+	_plan_btn.pressed.connect(_use_plan)
+	add_child(_plan_btn)
+	_refresh_plan_btn()
+
 
 func _draw_gear(ci: Control, _tt: float) -> void:
 	var c := ci.size / 2
@@ -225,6 +261,22 @@ func _select_tool(id: String) -> void:
 		b.add_theme_stylebox_override("normal", st)
 		b.modulate = Color.WHITE if k == id else Color(1, 1, 1, 0.8)
 	_rebuild_options()
+	_update_cat_tool()
+
+
+## What Biscuit holds follows the tool she's using.
+func _update_cat_tool() -> void:
+	if _cat == null:
+		return
+	if t < _plan_until:
+		_cat.tool = "plan"
+		return
+	match tool:
+		"flower":
+			_cat.tool = {"one": "trowel", "bunch": "seedbag", "brush": "brush"}[plant_mode]
+		"shovel": _cat.tool = "trowel"
+		"water": _cat.tool = "can"
+		_: _cat.tool = ""
 
 
 func _rebuild_options() -> void:
@@ -265,44 +317,55 @@ func _rebuild_options() -> void:
 					Game.play("tap")
 					_toast_msg("Finish rounds of Grow Seeds to unlock %d more!" % locked, 2.5))
 				kinds.add_child(q)
+			var modes := _modes() if tool == "flower" else ["one"]
+			var tight := modes.size() > 1
 			if not (tool == "decor" and decor_kind == "pond"):  # ponds are always blue
 				var swatches := HBoxContainer.new()
-				swatches.add_theme_constant_override("separation", 4)
+				swatches.add_theme_constant_override("separation", 3 if tight else 4)
 				box.add_child(swatches)
 				for i in Game.PETAL_COLORS.size():
-					swatches.add_child(_swatch(Game.PETAL_COLORS[i], i, "petal" if tool == "flower" else "decor"))
+					swatches.add_child(_swatch(Game.PETAL_COLORS[i], i, "petal" if tool == "flower" else "decor", tight))
 				if tool == "flower":
 					var gap := Control.new()
 					gap.custom_minimum_size = Vector2(12, 0)
 					swatches.add_child(gap)
 					for i in Game.CENTER_COLORS.size():
-						swatches.add_child(_swatch(Game.CENTER_COLORS[i], i, "center"))
+						swatches.add_child(_swatch(Game.CENTER_COLORS[i], i, "center", tight))
 			outer.add_child(_size_column())
+			if tight:
+				outer.add_child(_modes_column(modes))
 		"shovel":
 			box.add_child(_hint_label("Tap something to dig it up.\nYou get your seed back!"))
 		"water":
 			box.add_child(_hint_label("Tap or drag across your garden\nto water it. Watch it dance!"))
 
 
-## Small / medium / big buttons, each showing a flower that size.
+## Small / medium / big (and giant, with the wheelbarrow) buttons, each showing a flower that size.
 func _size_column() -> VBoxContainer:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	for i in Game.SIZES.size():
+	var sizes := Game.sizes()
+	if size_i >= sizes.size():
+		size_i = 1
+	for i in sizes.size():
 		var selected := i == size_i
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(58, 46)
+		b.custom_minimum_size = Vector2(58, 46 if sizes.size() <= 3 else 34)
 		b.focus_mode = Control.FOCUS_NONE
 		var st := Game.style(Color("#ffe9c7") if selected else Color.WHITE, 16,
 			4 if selected else 2, Color("#ffb627") if selected else Color("#e6c79c"))
 		st.shadow_size = 2
 		for s in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(s, st)
-		var z: float = Game.SIZES[i]
-		var icon := Doodle.make(func(ci: Control, _tt: float) -> void:
+		var z: float = sizes[i]
+		var icon := Doodle.make(func(ci: Control, tt: float) -> void:
 			var col_p: Color = Game.PETAL_COLORS[petal_i] if tool == "flower" else Game.PETAL_COLORS[decor_i]
-			Art.flower_head(ci, "daisy", ci.size / 2, 0.42 * z + 0.12, col_p, Game.CENTER_COLORS[center_i]))
+			if z > 1.5:
+				Cat.wheelbarrow(ci, ci.size / 2 + Vector2(0, 14), 0.5, tt)
+				return
+			Art.flower_head(ci, "daisy", ci.size / 2, minf(0.42 * z + 0.12, ci.size.y / 70.0), col_p,
+				Game.CENTER_COLORS[center_i]))
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		b.add_child(icon)
 		b.pressed.connect(func() -> void:
@@ -310,6 +373,51 @@ func _size_column() -> VBoxContainer:
 			size_i = i
 			Game.say(Game.SIZE_WORDS[i])
 			_rebuild_options())
+		col.add_child(b)
+	return col
+
+
+## Planting styles she has tools for.
+func _modes() -> Array:
+	var out := ["one"]
+	if Game.cat_has("seedbag"):
+		out.append("bunch")
+	if Game.cat_has("brush"):
+		out.append("brush")
+	if not out.has(plant_mode):
+		plant_mode = "one"
+	return out
+
+
+## One flower / a bunch (seed bag) / paint (flower brush).
+func _modes_column(modes: Array) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	var names := {"one": "", "bunch": "Seed Bag", "brush": "Flower Brush"}
+	for m: String in modes:
+		var selected := m == plant_mode
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(52, 46)
+		b.focus_mode = Control.FOCUS_NONE
+		var st := Game.style(Color("#d9f5ec") if selected else Color.WHITE, 16,
+			4 if selected else 2, Color("#00b894") if selected else Color("#e6c79c"))
+		st.shadow_size = 2
+		for k in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(k, st)
+		var icon := Doodle.make(func(ci: Control, tt: float) -> void:
+			var spec: Array = {"one": ["trowel", Vector2(0, -14), 0.62],
+				"bunch": ["seedbag", Vector2(0, -18), 0.68], "brush": ["brush", Vector2(-4, 8), 0.62]}[m]
+			Cat.draw_tool(ci, spec[0], ci.size / 2 + spec[1], spec[2], tt))
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		b.add_child(icon)
+		b.pressed.connect(func() -> void:
+			Game.play("tap")
+			plant_mode = m
+			if names[m] != "":
+				Game.say(names[m])
+			_rebuild_options()
+			_update_cat_tool())
 		col.add_child(b)
 	return col
 
@@ -352,11 +460,11 @@ func _kind_button(id: String) -> Button:
 	return b
 
 
-func _swatch(col: Color, i: int, which: String) -> Button:
+func _swatch(col: Color, i: int, which: String, tight := false) -> Button:
 	var cur := petal_i if which == "petal" else (center_i if which == "center" else decor_i)
 	var selected := cur == i
 	var b := Button.new()
-	var d := 40.0 if selected else 34.0
+	var d := (37.0 if selected else 31.0) if tight else (40.0 if selected else 34.0)
 	b.custom_minimum_size = Vector2(d, d)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.focus_mode = Control.FOCUS_NONE
@@ -533,9 +641,143 @@ func _switch_page(id: String) -> void:
 	_reset_fx()
 	for i in _fx.size():
 		_fx[i].born = t + i * 0.01  # everything springs up again
+	_plan_until = -10.0
+	_refresh_plan_btn()
 	_greet()
 	if id == "free":
 		_toast_msg(Game.data.settings.get("garden_name", "My Garden"), 2.0)
+
+
+# ------------------------------------------------------------------ Biscuit's things
+
+## Biscuit's wardrobe: her level, what she can wear (tap to put on or take off)
+## and her garden tools (tap to hear what they do). Locked ones show their level.
+func _open_wardrobe(greet := true) -> void:
+	_close_overlay()
+	_overlay = Control.new()
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0.1, 0.2, 0.3, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			_close_overlay())
+	_overlay.add_child(dim)
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", Game.style(Color("#fffaf0"), 36, 6, Color("#f5a54a")))
+	_overlay.add_child(card)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 18)
+	card.add_child(cols)
+
+	# Left: Biscuit herself, her level and how far to the next one.
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 6)
+	cols.add_child(left)
+	var big := CatView.make(1.55)
+	big.custom_minimum_size = Vector2(250, 290)
+	big.bubble_side = 1.0
+	left.add_child(big)
+	var lv := Game.cat_level()
+	left.add_child(Game.label("Biscuit · Level %d" % lv, 30, Color("#d9822b"), Color.WHITE))
+	var solved := int(Game.data.solved)
+	var nxt := Cat.next_level_at(lv)
+	var from: int = Cat.LEVEL_AT[lv - 1]
+	var frac := 1.0 if nxt < 0 else clampf(float(solved - from) / float(nxt - from), 0.0, 1.0)
+	left.add_child(Doodle.make(func(ci: Control, _tt: float) -> void:
+		var r := Rect2(Vector2(10, 4), Vector2(ci.size.x - 20, 26))
+		ci.draw_style_box(Game.style(Color("#f1e4d0"), 13), r)
+		if frac > 0.03:
+			var f := Game.style(Color("#f5a54a"), 10)
+			f.shadow_size = 0
+			ci.draw_style_box(f, Rect2(r.position + Vector2(4, 4), Vector2((r.size.x - 8) * frac, 18)))
+		ci.draw_colored_polygon(Art.star_pts(r.end + Vector2(-2, -13), 16, 7), Color("#ffd23f")), Vector2(250, 34)))
+	var more := "Top level! Master gardener!" if nxt < 0 \
+		else "Solve %d more for level %d!" % [nxt - solved, lv + 1]
+	var more_l := Game.label(more, 20, Color("#6b4226"), Color.WHITE)
+	more_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	more_l.custom_minimum_size = Vector2(250, 0)
+	left.add_child(more_l)
+
+	# Right: everything she can earn.
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 10)
+	cols.add_child(right)
+	right.add_child(Game.label("Biscuit's Things", 40, Color("#d9822b"), Color.WHITE))
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	right.add_child(grid)
+	for r: Dictionary in Cat.REWARDS:
+		grid.add_child(_reward_tile(r, big))
+	var close := Game.button("Close", Color("#8fa3b3"), 28, Vector2(180, 60))
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.pressed.connect(func() -> void:
+		Game.play("tap")
+		_close_overlay())
+	right.add_child(close)
+
+	if greet:
+		big.react("wave", 2.5)
+		Game.say(Game.CAT_MY_THINGS)
+	else:
+		big.react("happy", 1.2)
+	await get_tree().process_frame
+	if is_instance_valid(card):
+		card.position = (size - card.size) / 2.0
+
+
+func _reward_tile(r: Dictionary, big: CatView) -> Button:
+	var id: String = r.id
+	var have := Game.cat_has(id)
+	var worn: bool = r.kind == "wear" and Game.cat_wear().get(r.slot, "") == id
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(126, 150)
+	b.focus_mode = Control.FOCUS_NONE
+	var bg := Color("#fff4dc") if worn else (Color.WHITE if have else Color("#e3e6e8"))
+	var st := Game.style(bg, 20, 5 if worn else 3, Color("#ffb627") if worn else Color("#e6c79c"))
+	for k in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(k, st)
+	var icon := Doodle.make(func(ci: Control, tt: float) -> void:
+		var c := Vector2(ci.size.x / 2, 54)
+		if not have:
+			ci.draw_arc(c + Vector2(0, -8), 13, PI, TAU, 12, Color("#a9b2b8"), 6, true)
+			ci.draw_rect(Rect2(c + Vector2(-18, -8), Vector2(36, 28)), Color("#a9b2b8"))
+			return
+		var sc: float = {"hat": 0.78, "crown": 0.95, "wheelbarrow": 0.95, "scarf": 1.1}.get(id, 1.0)
+		Cat.reward_icon(ci, id, c, sc, tt)
+		if worn:
+			Art.circle(ci, Vector2(ci.size.x - 18, 16), 11, Color("#00b894"))
+			Art.line(ci, Vector2(ci.size.x - 23, 16), Vector2(ci.size.x - 19, 20), Color.WHITE, 3)
+			Art.line(ci, Vector2(ci.size.x - 19, 20), Vector2(ci.size.x - 12, 11), Color.WHITE, 3))
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(icon)
+	var l := Game.label(r.name if have else "Level %d" % Cat.reward_level(id), 16,
+		Color("#6b4226") if have else Color("#8a949a"), Color.WHITE)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	Game.place(l, Control.PRESET_BOTTOM_WIDE, Vector2(2, -52), Vector2(-4, 48))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(l)
+	b.pressed.connect(func() -> void:
+		if not have:
+			Game.play("again")
+			Game.wobble(b)
+			Game.say(Game.CAT_LOCKED)
+			return
+		Game.play("pop")
+		if r.kind == "wear":
+			Game.cat_toggle_wear(id)
+			Game.say(r.name)
+			_open_wardrobe(false)
+		else:
+			big.tool = {"seedbag": "seedbag", "brush": "brush", "plan": "plan"}.get(id, "")
+			big.react("happy", 1.5)
+			big.speak(r.says, 4.5))
+	return b
 
 
 # ------------------------------------------------------------------ coverage
@@ -544,7 +786,7 @@ func _switch_page(id: String) -> void:
 func coverage() -> float:
 	if not is_picture():
 		return 0.0
-	if not _coverage_dirty:
+	if not _coverage_dirty or _painting:
 		return _coverage
 	_coverage_dirty = false
 	var pts: Array = Pictures.samples(Game.data.page)
@@ -590,7 +832,12 @@ func _celebrate(page: String, next: String) -> void:
 	var lines := [Game.line_picture_done(nm)]
 	if next != "":
 		lines.append(Game.line_picture_unlocked(Pictures.NAMES[next]))
+	lines.append(Game.CAT_PICTURE_DONE)
 	Game.say(lines)
+	_cat.react("cheer", 4.0)
+	_cat.bubble(Game.CAT_PICTURE_DONE, 4.0)
+	_plan_until = -10.0
+	_refresh_plan_btn()
 	await get_tree().create_timer(1.2).timeout
 	if not is_inside_tree():
 		return
@@ -642,6 +889,16 @@ func _celebrate(page: String, next: String) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and _brushing():
+			_painting = true
+			_paint_at(event.position)
+			return
+		if not event.pressed and _painting:
+			_painting = false
+			_coverage_dirty = true
+			Game.save_data()
+			_check_finished()
+			return
 		if event.pressed:
 			_pressing = true
 			_press_pos = event.position
@@ -660,6 +917,12 @@ func _gui_input(event: InputEvent) -> void:
 				_check_finished()
 			elif _press_pos.distance_to(event.position) < 14:
 				_tap(event.position)
+	elif event is InputEventMouseMotion and _painting:
+		var r := garden_rect()
+		var ds := _depth_scale(clampf((event.position.y - r.position.y) / r.size.y, 0.0, 1.0))
+		var gap: float = 24.0 * Game.sizes()[size_i] * ds * 1.5
+		if (event.position as Vector2).distance_to(_last_paint) >= gap:
+			_paint_at(event.position)
 	elif event is InputEventMouseMotion and _pressing:
 		if tool == "water":
 			_water(event.position)
@@ -707,7 +970,10 @@ func _tap(p: Vector2) -> void:
 			if Game.items().size() >= MAX_ITEMS:
 				_toast_msg("This page is full! Dig some up to make room.", 2.5)
 				return
-			plant_at(p)
+			if tool == "flower" and plant_mode == "bunch":
+				_plant_bunch(p)
+			else:
+				plant_at(p)
 		"shovel":
 			var i := _hit(p)
 			if i >= 0:
@@ -715,9 +981,9 @@ func _tap(p: Vector2) -> void:
 
 
 ## Plants the selected flower or thing so its head lands where she tapped.
-func plant_at(p: Vector2) -> void:
+func plant_at(p: Vector2, finish := true) -> void:
 	var r := garden_rect()
-	var z: float = Game.SIZES[size_i]
+	var z: float = Game.sizes()[size_i]
 	var lift := FLOWER_HEAD * stem() if tool == "flower" else DECOR_HEAD
 	var base := p
 	for k in 2:  # the scale depends on depth, so settle it in two steps
@@ -744,8 +1010,98 @@ func plant_at(p: Vector2) -> void:
 	Game.play("plant", Game.rand().randf_range(0.9, 1.15) / sqrt(z))
 	for k in 6:
 		_spark(p, Color("#fff4a3"), "star")
+	_coverage_dirty = true
+	_cat_chatter()
+	if finish:
+		Game.save_data()
+		_check_finished()
+
+
+## Now and then Biscuit says something nice about what she planted.
+func _cat_chatter() -> void:
+	_plants_since_chat += 1
+	if _plants_since_chat < 7 or t - _last_chat < 25.0 or Game.is_speaking():
+		return
+	_plants_since_chat = 0
+	_last_chat = t
+	_cat.react("happy", 1.5)
+	_cat.speak(Game.CAT_PLANT[Game.rand().randi_range(0, Game.CAT_PLANT.size() - 1)], 2.5)
+
+
+func _brushing() -> bool:
+	return tool == "flower" and plant_mode == "brush" and _overlay == null
+
+
+## Flower brush: plants a flower where her finger is, if there are seeds.
+func _paint_at(p: Vector2) -> void:
+	_last_paint = p
+	if not garden_rect().grow(20).has_point(p) or Game.items().size() >= MAX_ITEMS:
+		return
+	if int(Game.data.seeds) <= 0:
+		_painting = false
+		Game.play("again")
+		_toast_msg(Game.OUT_OF_SEEDS, 2.5)
+		Game.say(Game.OUT_OF_SEEDS)
+		Game.boing(_grow_btn, 0.25)
+		return
+	plant_at(p, false)
+
+
+## Seed bag: a little bunch of five flowers around where she tapped.
+func _plant_bunch(p: Vector2) -> void:
+	var r := garden_rect()
+	var d: float = 24.0 * Game.sizes()[size_i] * _depth_scale(clampf((p.y - r.position.y) / r.size.y, 0.0, 1.0)) * 1.5
+	var spots := [p]
+	var a0 := Game.rand().randf_range(0, TAU)
+	for i in 4:
+		var a := a0 + TAU * i / 4.0
+		spots.append(p + Vector2(cos(a), sin(a) * 0.8) * d)
+	for q: Vector2 in spots:
+		if int(Game.data.seeds) <= 0 or Game.items().size() >= MAX_ITEMS:
+			break
+		if r.grow(20).has_point(q):
+			plant_at(q, false)
 	Game.save_data()
 	_check_finished()
+
+
+# ------------------------------------------------------------------ the garden plan
+
+func _refresh_plan_btn() -> void:
+	if _plan_btn:
+		_plan_btn.visible = Game.cat_has("plan") and is_picture() \
+			and not Game.data.pictures_done.has(Game.data.page)
+
+
+func _use_plan() -> void:
+	Game.play("tap")
+	_coverage_dirty = true
+	_plan_pts = _uncovered_points()
+	_plan_until = t + 7.0
+	_update_cat_tool()
+	_cat.react("think", 1.5)
+	_cat.speak(Game.CAT_PLAN, 3.0, true)
+
+
+## Screen points of the picture that no flower covers yet.
+func _uncovered_points() -> Array:
+	var out: Array = []
+	if not is_picture():
+		return out
+	var xf := Pictures.fit(garden_rect())
+	var heads: Array = []
+	for it: Dictionary in Game.items():
+		heads.append([_head_pos(it), _head_radius(it)])
+	for dp: Vector2 in Pictures.samples(Game.data.page):
+		var sp := xf * dp
+		var hit := false
+		for h in heads:
+			if sp.distance_squared_to(h[0]) <= h[1] * h[1]:
+				hit = true
+				break
+		if not hit:
+			out.append(sp)
+	return out
 
 
 func _dig(i: int) -> void:
@@ -791,6 +1147,9 @@ func _spark(p: Vector2, col: Color, kind: String) -> void:
 
 func _process(delta: float) -> void:
 	t += delta
+	if _plan_until > 0.0 and t > _plan_until:
+		_plan_until = -10.0
+		_update_cat_tool()
 	for p in _parts:
 		p.life -= delta
 		p.p += p.v * delta
@@ -828,6 +1187,13 @@ func _draw() -> void:
 		if _dragging and i == _press_item:
 			Art.ellipse(self, base, 34 * s, 10 * s, Color(1, 1, 0.6, 0.6))
 		Art.item(self, it.id, base, s, Color(it.c), Color(it.m), grow, t + i, sway, stem())
+	if t < _plan_until:
+		var fade := clampf((_plan_until - t) / 1.0, 0.0, 1.0) * clampf((t - _plan_until + 7.0) / 0.4, 0.0, 1.0)
+		for i in _plan_pts.size():
+			var pulse := 0.5 + 0.5 * sin(t * 5.0 + i * 0.37)
+			var sp: Vector2 = _plan_pts[i]
+			Art.circle(self, sp, 3.5 + 2.5 * pulse, Color(1.0, 0.93, 0.35, 0.85 * fade))
+			Art.circle(self, sp, 1.6, Color(1, 1, 1, fade))
 	# A friendly bee buzzing around.
 	var bp := Vector2(size.x * 0.5 + sin(t * 0.37) * size.x * 0.35, r.position.y + 20 + sin(t * 0.83) * 40)
 	Art.bee(self, bp, 1.1, Color("#ffd23f"), t)

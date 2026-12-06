@@ -8,6 +8,7 @@ const SEEDS_PER_PROBLEM := 3
 const ROUND_BONUS_SEEDS := 4
 ## Flower sizes she can pick: small, medium, big.
 const SIZES := [0.6, 0.9, 1.25]
+const GIANT_SIZE := 1.75
 ## Times tables unlock in this order as she masters the ones she has.
 const TABLE_ORDER := [2, 10, 5, 3, 4, 6, 8, 7, 9]
 
@@ -99,6 +100,9 @@ func default_data() -> Dictionary:
 			"sub": {"level": 2, "recent": []},
 		},
 		"missed": [],
+		# Biscuit the cat: met = she's said hello; level = last level celebrated;
+		# wear = what she has on, by slot (head, neck, face, feet).
+		"cat": {"met": false, "level": 1, "wear": {}},
 		"settings": {
 			"tables": [2, 10],
 			"max_factor": 5,
@@ -139,6 +143,12 @@ func load_data() -> void:
 		if not data.adapt.has(skill):
 			data.adapt[skill] = default_data().adapt[skill]
 		data.adapt[skill].level = int(data.adapt[skill].level)
+	if not (data.cat is Dictionary):
+		data.cat = default_data().cat
+	for ck in ["met", "level", "wear"]:
+		if not data.cat.has(ck):
+			data.cat[ck] = default_data().cat[ck]
+	data.cat.level = int(data.cat.level)
 	if parsed is Dictionary and not parsed.has("adapt"):
 		levels_from_settings()  # an older save: start from what it had
 	apply_levels()
@@ -162,6 +172,55 @@ func reset_garden() -> void:
 	data = default_data()
 	data.settings = keep
 	save_data()
+
+
+# ---------------------------------------------------------------- Biscuit
+
+func cat_level() -> int:
+	return Cat.level_for(int(data.solved))
+
+
+func cat_has(id: String) -> bool:
+	return cat_level() >= Cat.reward_level(id)
+
+
+func cat_wear() -> Dictionary:
+	return data.cat.wear
+
+
+## Puts something on (taking off whatever was in that slot), or takes it off.
+func cat_toggle_wear(id: String) -> void:
+	var r := Cat.reward(id)
+	if r.is_empty() or r.kind != "wear" or not cat_has(id):
+		return
+	if data.cat.wear.get(r.slot, "") == id:
+		data.cat.wear.erase(r.slot)
+	else:
+		data.cat.wear[r.slot] = id
+	save_data()
+
+
+## Rewards earned since the last celebration (newly worn things go straight on).
+func cat_new_rewards() -> Array:
+	var lv := cat_level()
+	var out: Array = []
+	for i in Cat.REWARDS.size():
+		var at := i + 2
+		if at > int(data.cat.level) and at <= lv:
+			out.append(Cat.REWARDS[i])
+			if Cat.REWARDS[i].kind == "wear":
+				data.cat.wear[Cat.REWARDS[i].slot] = Cat.REWARDS[i].id
+	data.cat.level = maxi(lv, int(data.cat.level))
+	return out
+
+
+## Flower sizes she can pick right now (the wheelbarrow adds giant ones).
+func sizes() -> Array:
+	return SIZES + ([GIANT_SIZE] if cat_has("wheelbarrow") else [])
+
+
+func is_speaking() -> bool:
+	return _voice_player != null and (_voice_player.playing or not _voice_queue.is_empty())
 
 
 ## The published version, e.g. "1.7" (set by tools/publish_web.sh).
@@ -566,7 +625,21 @@ const SAMPLE_LINE := "Hi! Let's grow a garden. 3 rows of 4 is 12!"
 const COUNT_TOGETHER := "Let's count together!"
 const SO_WHAT := "So, what's the answer?"
 const OUT_OF_SEEDS := "Out of seeds! Tap Grow Seeds to get more."
-const SIZE_WORDS := ["Small", "Medium", "Big"]
+const SIZE_WORDS := ["Small", "Medium", "Big", "Giant"]
+
+# Biscuit's lines.
+const CAT_HELLO := "Hi, I'm Biscuit! Let's grow a beautiful garden together!"
+const CAT_TAP_ME := "Tap me any time to see my things!"
+const CAT_MY_THINGS := "Here are all my things! Tap one to try it."
+const CAT_LOCKED := "Keep growing seeds to unlock this one!"
+const CAT_LEVEL_UP := "Level up!"
+const CAT_PLAN := "Plant flowers where the sparkles are!"
+const CAT_PICTURE_DONE := "We did it! High five!"
+const CAT_MENU := ["What shall we grow today?", "Let's grow some seeds!", "Pick a game, and I'll help you!"]
+const CAT_TRY := ["Good try!", "That's okay!", "Oops! No worries."]
+const CAT_STREAK := {3: "You're on a roll!", 6: "Six in a row! You're a superstar!"}
+const CAT_PLANT := ["Ooh, pretty!", "Lovely!", "What a beauty!", "I love those colors!",
+	"Your garden looks wonderful!", "Purrfect!"]
 
 
 static func line_mul(rows: int, cols: int) -> String:

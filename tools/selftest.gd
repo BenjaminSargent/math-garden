@@ -80,6 +80,24 @@ func _check_adaptive() -> void:
 		Game.record(a, true)
 	_expect(int(Game.data.settings.add_max) == 30, "auto off holds")
 	print("adaptive checks done")
+	# Biscuit's levels and rewards.
+	_expect(Cat.level_for(0) == 1 and Cat.level_for(12) == 2 and Cat.level_for(29) == 2, "cat levels")
+	_expect(Cat.level_for(390) == Cat.LEVEL_AT.size() and Cat.next_level_at(Cat.LEVEL_AT.size()) == -1, "top level")
+	_expect(Cat.REWARDS.size() == Cat.LEVEL_AT.size() - 1, "one reward per level")
+	Game.data = Game.default_data()
+	Game.data.solved = 30
+	var got := Game.cat_new_rewards()
+	_expect(got.size() == 2 and got[0].id == "hat" and got[1].id == "seedbag", "rewards at level 3")
+	_expect(Game.cat_wear().get("head", "") == "hat", "new hat goes on")
+	_expect(Game.cat_new_rewards().is_empty(), "rewards only celebrated once")
+	Game.cat_toggle_wear("hat")
+	_expect(not Game.cat_wear().has("head"), "hat comes off")
+	Game.cat_toggle_wear("crown")
+	_expect(not Game.cat_wear().has("head"), "can't wear a locked crown")
+	_expect(Game.sizes().size() == 3, "no giant flowers yet")
+	Game.data.solved = 170
+	_expect(Game.sizes().size() == 4, "wheelbarrow adds giant flowers")
+	print("cat checks done")
 
 
 func _shot(name: String) -> void:
@@ -190,8 +208,10 @@ func _tour() -> void:
 		await _wait(6.0)
 		await _shot(spec[1] + "_counted")
 
-	# Play a whole round: one wrong answer, then all correct.
+	# Play a whole round: one wrong answer, then all correct. Biscuit reaches level 2.
 	Game.data.unlocked = Game.STARTER_ITEMS.duplicate()
+	Game.data.solved = 8
+	Game.data.cat.level = 1
 	main.show_practice("mix")
 	var ps: Control = main.current
 	await _wait(0.5)
@@ -215,9 +235,47 @@ func _tour() -> void:
 		"seeds earned")
 	_expect(Game.data.missed.size() == 1, "missed problem remembered")
 	_expect(Game.data.unlocked.has("sunflower"), "sunflower unlocked")
+	_expect(Game.cat_level() == 2 and int(Game.data.cat.level) == 2, "Biscuit leveled up")
 	await _wait(1.0)
 	await _shot("12_round_done")
 
 	main.show_settings()
 	await _wait(0.5)
 	await _shot("13_settings")
+
+	# Biscuit's tools and things at the top level.
+	Game.data.solved = 400
+	Game.data.cat.wear = {"head": "crown", "face": "glasses", "neck": "medal", "feet": "boots"}
+	Game.data.seeds = 500
+	Game.set_page("fish")
+	main.show_garden()
+	g = main.current
+	g.plant_mode = "bunch"
+	g._select_tool("flower")
+	await _wait(0.4)
+	var r: Rect2 = g.garden_rect()
+	var before := Game.items().size()
+	g._plant_bunch(r.position + r.size * Vector2(0.45, 0.5))
+	_expect(Game.items().size() == before + 5, "seed bag plants five")
+	g.plant_mode = "brush"
+	g._select_tool("flower")
+	before = Game.items().size()
+	for k in 12:
+		g._paint_at(r.position + r.size * Vector2(0.3 + k * 0.03, 0.3))
+	_expect(Game.items().size() == before + 12, "flower brush paints")
+	g.size_i = 3
+	g.plant_mode = "one"
+	g._select_tool("flower")
+	g.plant_at(r.position + r.size * Vector2(0.7, 0.6))
+	_expect(is_equal_approx(float(Game.items()[-1].z), Game.GIANT_SIZE), "giant flower")
+	g._use_plan()
+	await _wait(1.0)
+	await _shot("14_garden_tools")
+	g._open_wardrobe()
+	await _wait(0.8)
+	await _shot("15_wardrobe")
+	Game.data.cat.wear = {"head": "hat", "neck": "scarf"}
+	Game.data.solved = 60
+	g._open_wardrobe(false)
+	await _wait(0.8)
+	await _shot("16_wardrobe_hat")

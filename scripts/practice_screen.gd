@@ -25,6 +25,8 @@ var _praise: Label
 var _seed_label: Label
 var _progress: Doodle
 var _help: Button
+var _cat: CatView
+var streak := 0  # right on the first try, in a row
 
 
 func _ready() -> void:
@@ -38,6 +40,7 @@ func start(round_mode: String) -> void:
 	index = 0
 	first_try_count = 0
 	seeds_earned = 0
+	streak = 0
 	_show_current()
 
 
@@ -117,6 +120,11 @@ func _build() -> void:
 	_answers.add_theme_constant_override("separation", 28)
 	add_child(_answers)
 
+	# Biscuit sits on the top edge of the picture card and cheers her on.
+	_cat = CatView.make(0.82)
+	Game.place(_cat, Control.PRESET_TOP_LEFT, Vector2(34, 70), Vector2(150, 132))
+	add_child(_cat)
+
 	_praise = Game.label("", 84, Color("#fff4a3"), Color("#d1495b"))
 	Game.place(_praise, Control.PRESET_CENTER, Vector2(-450, -110), Vector2(900, 120))
 	_praise.modulate.a = 0.0
@@ -191,7 +199,13 @@ func _on_answer(b: Button, value: int) -> void:
 		_help.disabled = true
 		Game.boing(b, 0.25)
 		var word: String = Game.PRAISE[Game.rand().randi_range(0, Game.PRAISE.size() - 1)]
-		_show_praise(word)
+		streak = streak + 1 if tries == 0 else 0
+		if Game.CAT_STREAK.has(streak):
+			word = Game.CAT_STREAK[streak]
+			_cat.react("cheer", 2.2)
+		else:
+			_cat.react("happy", 1.6)
+		_show_praise(word, Color("#fff4a3"), Color("#d1495b"), 84 if word.length() < 14 else 56)
 		Game.say([word, Game.line_answer(p)])
 		get_tree().create_timer(2.2).timeout.connect(_next)
 	else:
@@ -199,8 +213,10 @@ func _on_answer(b: Button, value: int) -> void:
 		Game.play("again")
 		b.disabled = true
 		Game.wobble(b)
+		streak = 0
 		_show_praise(Game.COUNT_TOGETHER, Color("#ffffff"), Color("#4c9aff"), 52)
-		Game.say(Game.COUNT_TOGETHER)
+		_cat.react("encourage", 2.6)
+		Game.say([Game.CAT_TRY[Game.rand().randi_range(0, Game.CAT_TRY.size() - 1)], Game.COUNT_TOGETHER])
 		if not _visual.counting:
 			get_tree().create_timer(1.5).timeout.connect(func() -> void:
 				if is_inside_tree() and not busy:
@@ -244,13 +260,14 @@ func _finish_round() -> void:
 	var unlock := Game.next_unlock()
 	if unlock != "":
 		Game.data.unlocked.append(unlock)
-	var level_msg := ""  # difficulty adapts quietly in Game.record()
+	# Difficulty adapts quietly in Game.record(); Biscuit's levels are celebrated.
+	var rewards := Game.cat_new_rewards()
 	Game.save_data()
 	_seed_label.text = str(Game.data.seeds)
-	_show_summary(unlock, level_msg)
+	_show_summary(unlock, rewards)
 
 
-func _show_summary(unlock: String, level_msg: String) -> void:
+func _show_summary(unlock: String, rewards: Array) -> void:
 	for c in _answers.get_children():
 		c.queue_free()
 	_help.visible = false
@@ -277,20 +294,37 @@ func _show_summary(unlock: String, level_msg: String) -> void:
 	box.add_child(Game.label("You grew %d seeds!" % seeds_earned, 48, Color("#ff7a59"), Color.WHITE))
 	if first_try_count == problems.size():
 		box.add_child(Game.label("Every one on the first try!", 30, Color("#2b4a6b"), Color.WHITE))
+	var lines: Array = [Game.line_seeds(seeds_earned)]
+	var news := HBoxContainer.new()
+	news.alignment = BoxContainer.ALIGNMENT_CENTER
+	news.add_theme_constant_override("separation", 30)
+	box.add_child(news)
+	var small := unlock != "" and not rewards.is_empty()
 	if unlock != "":
-		box.add_child(Game.label("New for your garden:", 30, Color("#2b4a6b"), Color.WHITE))
 		var col: Color = Game.PETAL_COLORS[Game.rand().randi_range(0, 10)]
-		var preview := Doodle.make(func(ci: Control, tt: float) -> void:
-			var g := clampf(tt / 0.8, 0.0, 1.0)
-			Art.item(ci, unlock, Vector2(ci.size.x / 2, ci.size.y - 10), 1.9, col, Color("#ffd23f"),
-				g, tt, sin(tt * 2) * 0.05), Vector2(0, 190))
-		box.add_child(preview)
-		box.add_child(Game.label(Game.NICE_NAMES[unlock], 44, Color("#9b5de5"), Color.WHITE))
-		Game.say([Game.line_seeds(seeds_earned), Game.line_unlocked_item(Game.NICE_NAMES[unlock])])
-	else:
-		Game.say(Game.line_seeds(seeds_earned))
-	if level_msg != "":
-		box.add_child(Game.label(level_msg, 30, Color("#00a07a"), Color.WHITE))
+		var item_s := 1.4 if small else 1.9
+		news.add_child(_news_column("New for your garden:", Game.NICE_NAMES[unlock],
+			func(ci: Control, tt: float) -> void:
+				var g := clampf(tt / 0.8, 0.0, 1.0)
+				Art.item(ci, unlock, Vector2(ci.size.x / 2, ci.size.y - 10), item_s, col, Color("#ffd23f"),
+					g, tt, sin(tt * 2) * 0.05), 150.0 if small else 190.0))
+		lines.append(Game.line_unlocked_item(Game.NICE_NAMES[unlock]))
+	if not rewards.is_empty():
+		var names: Array = []
+		for r in rewards:
+			names.append(r.name)
+		news.add_child(_news_column("Biscuit leveled up!", " & ".join(names),
+			func(ci: Control, tt: float) -> void:
+				var n := rewards.size()
+				for i in n:
+					var x := ci.size.x * (i + 0.5) / n
+					var pop := clampf((tt - 0.3 - i * 0.3) / 0.4, 0.0, 1.0)
+					if pop > 0.0:
+						Cat.reward_icon(ci, rewards[i].id, Vector2(x, ci.size.y * 0.5), 1.15 * pop, tt), 150.0))
+		lines.append(Game.CAT_LEVEL_UP)
+		for r in rewards:
+			lines.append(r.says)
+	Game.say(lines)
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -307,6 +341,12 @@ func _show_summary(unlock: String, level_msg: String) -> void:
 		play_again.emit(mode))
 	row.add_child(again)
 
+	# Biscuit cheers next to the card.
+	var cat := CatView.make(1.25)
+	Game.place(cat, Control.PRESET_BOTTOM_LEFT, Vector2(0, -230), Vector2(200, 220))
+	cat.react("cheer", 4.0)
+	add_child(cat)
+
 	# Center the card once it knows its size.
 	await get_tree().process_frame
 	card.position = (size - card.size) / 2.0
@@ -314,3 +354,15 @@ func _show_summary(unlock: String, level_msg: String) -> void:
 	card.scale = Vector2(0.6, 0.6)
 	card.create_tween().tween_property(card, "scale", Vector2.ONE, 0.4) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _news_column(heading: String, name_text: String, painter: Callable, h: float) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	col.add_child(Game.label(heading, 28, Color("#2b4a6b"), Color.WHITE))
+	col.add_child(Doodle.make(painter, Vector2(260, h)))
+	var l := Game.label(name_text, 36 if name_text.length() < 16 else 26, Color("#9b5de5"), Color.WHITE)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(260, 0)
+	col.add_child(l)
+	return col
