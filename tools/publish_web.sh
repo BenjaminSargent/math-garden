@@ -11,7 +11,7 @@ N=$(( $(git rev-list --count HEAD) + 1 ))
 VERSION="1.$N"
 sed -i '' "s/^config\/version=.*/config\/version=\"$VERSION\"/" project.godot
 git add project.godot
-git -c user.name="BenjaminSargent" -c user.email="benjamin@sargentpc.com" commit -q -m "Publish v$VERSION"
+git commit -q -m "Publish v$VERSION"
 if [ -n "$(git status --porcelain)" ]; then
 	echo "Note: uncommitted changes are included in this build but not committed."
 fi
@@ -37,7 +37,7 @@ STAGE=$(mktemp -d)
 cp -R build/web/. "$STAGE/"
 touch "$STAGE/.nojekyll"
 (cd "$STAGE" && git init -q -b gh-pages && git add -A && \
-	git -c user.name="BenjaminSargent" -c user.email="benjamin@sargentpc.com" commit -q -m "Publish v$VERSION" && \
+	git commit -q -m "Publish v$VERSION" && \
 	git -c http.postBuffer=524288000 push -q -f https://github.com/BenjaminSargent/math-garden.git gh-pages)
 rm -rf "$STAGE"
 git push -q

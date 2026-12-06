@@ -409,7 +409,9 @@ func _start_update_checks() -> void:
 			_update_btn.visible = true)
 	var check := func() -> void:
 		if req.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
-			req.request("version.json?t=%d" % Time.get_unix_time_from_system())
+			var url: String = str(JavaScriptBridge.eval(
+				"new URL('version.json', window.location.href).href", true))
+			req.request("%s?t=%d" % [url, Time.get_unix_time_from_system()])
 	check.call()
 	var timer := Timer.new()
 	timer.wait_time = 300.0
