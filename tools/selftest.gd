@@ -49,6 +49,37 @@ func _check_problems() -> void:
 					if mode == "table:3" and p.op == "mul":
 						_expect(p.key.begins_with("mul:3:"), "table filter %s" % p.key)
 	print("problem checks done")
+	_check_adaptive()
+
+
+func _check_adaptive() -> void:
+	Game.data = Game.default_data()
+	Game.apply_levels()
+	_expect(Game.data.settings.tables == [2, 10] and int(Game.data.settings.max_factor) == 5, "start level")
+	var p := Game.problem_from_key("mul:2:3")
+	for i in 9:
+		Game.record(p, true)
+	_expect(int(Game.data.adapt.mul.level) == 0, "no step before 10 answers")
+	Game.record(p, true)
+	_expect(int(Game.data.adapt.mul.level) == 1 and Game.data.settings.tables.has(5), "steps up at 10/10")
+	# 8 of 10 right (80%) holds steady; then more misses step down.
+	for i in 10:
+		Game.record(p, i % 5 != 0)
+	_expect(int(Game.data.adapt.mul.level) == 1, "80% holds")
+	for i in 4:
+		Game.record(p, false)
+	_expect(int(Game.data.adapt.mul.level) == 0 and not Game.data.settings.tables.has(5), "steps down under 80%")
+	# Skills move on their own: adding up a notch leaves taking away alone.
+	var a := Game.problem_from_key("add:3:4")
+	for i in 10:
+		Game.record(a, true)
+	_expect(int(Game.data.settings.add_max) == 30 and int(Game.data.settings.sub_max) == 20, "add steps alone")
+	# With auto off nothing moves.
+	Game.data.settings.auto_level = false
+	for i in 12:
+		Game.record(a, true)
+	_expect(int(Game.data.settings.add_max) == 30, "auto off holds")
+	print("adaptive checks done")
 
 
 func _shot(name: String) -> void:
@@ -70,23 +101,85 @@ func _tour() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var all: Array = Game.data.unlocked
+	Game.set_page("free")
 	for i in 34:
 		var id: String = all[i % all.size()]
-		Game.data.items.append({"id": id, "x": rng.randf_range(0.03, 0.97), "y": rng.randf_range(0.05, 0.98),
+		Game.items().append({"id": id, "x": rng.randf_range(0.03, 0.97), "y": rng.randf_range(0.05, 0.98),
+			"z": Game.SIZES[i % 3],
 			"c": Game.PETAL_COLORS[rng.randi_range(0, 11)].to_html(false),
 			"m": Game.CENTER_COLORS[rng.randi_range(0, 4)].to_html(false)})
 	main.show_garden()
 	await _wait(1.0)
-	await _shot("1_garden")
+	await _shot("1_garden_free")
 	main.current._select_tool("decor")
 	await _wait(0.4)
 	await _shot("2_garden_things")
 
+	# Coloring pictures: an empty one, a half-filled one, then fill it in completely.
+	Game.data.seeds = 500
+	for id in Pictures.ORDER:
+		_expect(not Pictures.samples(id).is_empty(), "picture has area: " + id)
+	_expect(Game.picture_unlocked("heart") and not Game.picture_unlocked("fish"), "only heart open")
+	Game.set_page("heart")
+	main.show_garden()
+	var g: Control = main.current
+	await _wait(0.6)
+	await _shot("3_picture_empty")
+	var xf := Pictures.fit(g.garden_rect())
+	var pts: Array = Pictures.samples("heart").duplicate()
+	pts.shuffle()
+	var colors := [0, 1, 2, 10]
+	var planted := 0
+	for dp: Vector2 in pts:
+		if g.coverage() >= 0.45:
+			break
+		var sp: Vector2 = xf * dp
+		var covered := false
+		for it in Game.items():
+			if g._head_pos(it).distance_to(sp) < g._head_radius(it) * 0.9:
+				covered = true
+				break
+		if covered:
+			continue
+		g.size_i = [2, 2, 1][planted % 3]
+		g.petal_i = colors[planted % colors.size()]
+		g.flower_kind = ["daisy", "rose", "sunflower", "tulip"][planted % 4]
+		g.plant_at(sp)
+		planted += 1
+	await _wait(1.0)
+	await _shot("4_picture_half")
+	for dp: Vector2 in pts:
+		if Game.data.pictures_done.has("heart"):
+			break
+		var sp: Vector2 = xf * dp
+		var covered := false
+		for it in Game.items():
+			if g._head_pos(it).distance_to(sp) < g._head_radius(it) * 0.9:
+				covered = true
+				break
+		if not covered:
+			g.size_i = 1
+			g.petal_i = colors[planted % colors.size()]
+			g.plant_at(sp)
+			planted += 1
+	print("heart finished with %d flowers" % planted)
+	_expect(Game.data.pictures_done.has("heart"), "heart finished")
+	_expect(Game.picture_unlocked("fish"), "fish unlocked")
+	await _wait(2.2)
+	await _shot("5_picture_done")
+	g._close_overlay()
+	g._open_picker()
+	await _wait(0.5)
+	await _shot("6_picker")
+	g._switch_page("fish")
+	await _wait(0.8)
+	await _shot("7_fish_empty")
+
 	main.show_menu()
 	await _wait(0.6)
-	await _shot("3_menu")
+	await _shot("7b_menu")
 
-	for spec in [["mul:3:4", "4_mul"], ["add:7:5", "5_add"], ["sub:12:5", "6_sub"], ["mul:10:5", "7_mul_big"]]:
+	for spec in [["mul:3:4", "8_mul"], ["add:7:5", "9_add"], ["sub:12:5", "10_sub"], ["mul:10:5", "11_mul_big"]]:
 		main.show_practice("mix")
 		var ps: Control = main.current
 		ps.problems[0] = Game.problem_from_key(spec[0])
@@ -118,13 +211,13 @@ func _tour() -> void:
 		await _wait(2.6)
 	await _wait(1.0)
 	_expect(int(Game.data.rounds) == 1, "round counted")
-	_expect(int(Game.data.seeds) == seeds_before + Game.PROBLEMS_PER_ROUND + Game.ROUND_BONUS_SEEDS,
+	_expect(int(Game.data.seeds) == seeds_before + Game.PROBLEMS_PER_ROUND * Game.SEEDS_PER_PROBLEM + Game.ROUND_BONUS_SEEDS,
 		"seeds earned")
 	_expect(Game.data.missed.size() == 1, "missed problem remembered")
 	_expect(Game.data.unlocked.has("sunflower"), "sunflower unlocked")
 	await _wait(1.0)
-	await _shot("8_round_done")
+	await _shot("12_round_done")
 
 	main.show_settings()
 	await _wait(0.5)
-	await _shot("9_settings")
+	await _shot("13_settings")

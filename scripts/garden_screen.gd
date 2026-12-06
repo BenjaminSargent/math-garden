@@ -1,14 +1,16 @@
 extends Control
-## Her own garden. Seeds earned from math are planted here: pick a flower or a thing,
-## pick its colors, tap to plant. Drag anything to move it, dig things up (the seed
-## comes back), or water everything to make it dance.
+## Her garden. Each page is either a coloring-book picture (a dotted outline on the lawn
+## that she "colors in" with flowers) or the Free Garden. Seeds earned from math are
+## planted here: pick a flower or a thing, its size and colors, and tap to plant.
+## Drag anything to move it, dig things up (the seed comes back), or water to make it dance.
+## Filling in a picture finishes it and unlocks the next one.
 
 signal go_practice
 signal go_settings
 
 const TOOLBAR_H := 176.0
-const HORIZON := 210.0
-const MAX_ITEMS := 200
+const HORIZON := 170.0
+const MAX_ITEMS := 300
 const HIT := {
 	"pond": Vector2(55, 40), "tree": Vector2(48, 130), "fence": Vector2(42, 55),
 	"bush": Vector2(34, 50), "stone": Vector2(26, 20), "butterfly": Vector2(24, 60),
@@ -18,6 +20,11 @@ const DECOR_DEFAULT_COLORS := {
 	"butterfly": 9, "mushroom": 2, "stone": 11, "ladybug": 2, "bush": 9, "snail": 3,
 	"fence": 5, "tree": 2, "bunny": 5, "pond": 8,
 }
+## How far above its base (in item scale units) a flower's head sits.
+const FLOWER_HEAD := 62.0
+const DECOR_HEAD := 24.0
+## Picture pages use short stems so the flower heads do the coloring.
+const PICTURE_STEM := 0.4
 
 var tool := "flower"
 var flower_kind := "daisy"
@@ -25,15 +32,19 @@ var decor_kind := ""
 var petal_i := 0
 var center_i := 0
 var decor_i := 2
+var size_i := 1
 
 var t := 0.0
 var _fx: Array = []  # per item: {born, wiggle}
 var _parts: Array = []  # particles: {p, v, life, max, col, kind}
 var _press_pos := Vector2.ZERO
 var _press_item := -1
+var _grab := Vector2.ZERO
 var _dragging := false
 var _pressing := false
 var _last_water := 0.0
+var _coverage := 0.0
+var _coverage_dirty := true
 
 var _seed_label: Label
 var _grow_btn: Button
@@ -41,18 +52,43 @@ var _toast: Label
 var _tool_btns: Dictionary = {}
 var _options: Control
 var _gear_hold: Tween
+var _overlay: Control
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	for i in Game.data.items.size():
-		_fx.append({"born": -10.0, "wiggle": -10.0})
+	resized.connect(func() -> void: _coverage_dirty = true)
+	_reset_fx()
 	_build()
 	_select_tool("flower")
-	if Game.data.items.is_empty() and int(Game.data.rounds) == 0:
-		_toast_msg("Pick a flower and a color, then tap the grass to plant!", 5.0)
-		Game.say("Welcome to your garden! Pick a flower and a color, then tap the grass to plant it.")
+	_greet()
+
+
+func _reset_fx() -> void:
+	_fx.clear()
+	for i in Game.items().size():
+		_fx.append({"born": -10.0, "wiggle": -10.0})
+	_coverage_dirty = true
+
+
+func _greet() -> void:
+	var page: String = Game.data.page
+	if page == "free":
+		if Game.items().is_empty():
+			_toast_msg("Pick a flower and a color, then tap the grass to plant!", 4.0)
+	elif Game.items().is_empty():
+		var nm: String = Pictures.NAMES[page]
+		_toast_msg("Color in the %s with flowers! Tap inside the dotted lines." % nm, 4.5)
+		Game.say("Let's make a %s! Color it in with flowers. Tap inside the dotted lines." % nm)
+
+
+func is_picture() -> bool:
+	return Game.data.page != "free"
+
+
+func stem() -> float:
+	return PICTURE_STEM if is_picture() else 1.0
 
 
 func garden_rect() -> Rect2:
@@ -64,8 +100,23 @@ func _item_pos(it: Dictionary) -> Vector2:
 	return r.position + Vector2(float(it.x) * r.size.x, float(it.y) * r.size.y)
 
 
+func _depth_scale(y_frac: float) -> float:
+	return lerpf(0.72, 1.25, y_frac)
+
+
 func _item_scale(it: Dictionary) -> float:
-	return lerpf(0.72, 1.25, float(it.y))
+	return _depth_scale(float(it.y)) * float(it.get("z", 1.0))
+
+
+## Where an item's color shows: the flower head, or the middle of a thing.
+func _head_pos(it: Dictionary) -> Vector2:
+	var lift := FLOWER_HEAD * stem() if Game.FLOWERS.has(it.id) else DECOR_HEAD
+	return _item_pos(it) + Vector2(0, -lift * _item_scale(it))
+
+
+## Roughly the visible size of a flower head (used to measure coloring).
+func _head_radius(it: Dictionary) -> float:
+	return (24.0 if Game.FLOWERS.has(it.id) else 20.0) * _item_scale(it)
 
 
 # ------------------------------------------------------------------ UI
@@ -84,6 +135,14 @@ func _build() -> void:
 		Art.seed_icon(ci, Vector2(20, 34), 1.25), Vector2(46, 54)))
 	_seed_label = Game.label(str(Game.data.seeds), 40, Color("#8a5a44"), Color.WHITE)
 	row.add_child(_seed_label)
+
+	# The picture book.
+	var pics := Game.button("Pictures", Color("#9b5de5"), 28)
+	Game.place(pics, Control.PRESET_TOP_LEFT, Vector2(182, 16), Vector2(170, 70))
+	pics.pressed.connect(func() -> void:
+		Game.play("tap")
+		_open_picker())
+	add_child(pics)
 
 	# The big "go do math" button.
 	_grow_btn = Game.button("Grow Seeds!", Color("#ff7a59"), 38)
@@ -140,7 +199,7 @@ func _build() -> void:
 	bar.add_child(_options)
 
 	_toast = Game.label("", 30, Color.WHITE, Color("#2b5c8a"))
-	Game.place(_toast, Control.PRESET_TOP_WIDE, Vector2(0, 116), Vector2(0, 50))
+	Game.place(_toast, Control.PRESET_TOP_WIDE, Vector2(0, 142), Vector2(0, 46))
 	_toast.modulate.a = 0.0
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toast)
@@ -169,14 +228,18 @@ func _select_tool(id: String) -> void:
 func _rebuild_options() -> void:
 	for c in _options.get_children():
 		c.queue_free()
+	var outer := HBoxContainer.new()
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer.add_theme_constant_override("separation", 10)
+	_options.add_child(outer)
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 8)
-	_options.add_child(box)
+	outer.add_child(box)
 	match tool:
 		"flower", "decor":
 			var kinds := HBoxContainer.new()
-			kinds.add_theme_constant_override("separation", 6)
+			kinds.add_theme_constant_override("separation", 5)
 			box.add_child(kinds)
 			var list: Array = []
 			for id in Game.data.unlocked:
@@ -195,28 +258,58 @@ func _rebuild_options() -> void:
 				if not Game.data.unlocked.has(id) and Game.FLOWERS.has(id) == (tool == "flower"):
 					locked += 1
 			if locked > 0 and kinds.get_child_count() < 9:
-				var q := Game.button("?", Color("#c4c9cc"), 34, Vector2(68, 76))
+				var q := Game.button("?", Color("#c4c9cc"), 34, Vector2(60, 76))
 				q.pressed.connect(func() -> void:
 					Game.play("tap")
 					_toast_msg("Finish rounds of Grow Seeds to unlock %d more!" % locked, 2.5))
 				kinds.add_child(q)
-			if tool == "decor" and decor_kind == "pond":
-				return  # ponds are always blue
-			var swatches := HBoxContainer.new()
-			swatches.add_theme_constant_override("separation", 4)
-			box.add_child(swatches)
-			for i in Game.PETAL_COLORS.size():
-				swatches.add_child(_swatch(Game.PETAL_COLORS[i], i, "petal" if tool == "flower" else "decor"))
-			if tool == "flower":
-				var gap := Control.new()
-				gap.custom_minimum_size = Vector2(14, 0)
-				swatches.add_child(gap)
-				for i in Game.CENTER_COLORS.size():
-					swatches.add_child(_swatch(Game.CENTER_COLORS[i], i, "center"))
+			if not (tool == "decor" and decor_kind == "pond"):  # ponds are always blue
+				var swatches := HBoxContainer.new()
+				swatches.add_theme_constant_override("separation", 4)
+				box.add_child(swatches)
+				for i in Game.PETAL_COLORS.size():
+					swatches.add_child(_swatch(Game.PETAL_COLORS[i], i, "petal" if tool == "flower" else "decor"))
+				if tool == "flower":
+					var gap := Control.new()
+					gap.custom_minimum_size = Vector2(12, 0)
+					swatches.add_child(gap)
+					for i in Game.CENTER_COLORS.size():
+						swatches.add_child(_swatch(Game.CENTER_COLORS[i], i, "center"))
+			outer.add_child(_size_column())
 		"shovel":
 			box.add_child(_hint_label("Tap something to dig it up.\nYou get your seed back!"))
 		"water":
 			box.add_child(_hint_label("Tap or drag across your garden\nto water it. Watch it dance!"))
+
+
+## Small / medium / big buttons, each showing a flower that size.
+func _size_column() -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in Game.SIZES.size():
+		var selected := i == size_i
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(58, 46)
+		b.focus_mode = Control.FOCUS_NONE
+		var st := Game.style(Color("#ffe9c7") if selected else Color.WHITE, 16,
+			4 if selected else 2, Color("#ffb627") if selected else Color("#e6c79c"))
+		st.shadow_size = 2
+		for s in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(s, st)
+		var z: float = Game.SIZES[i]
+		var icon := Doodle.make(func(ci: Control, _tt: float) -> void:
+			var col_p: Color = Game.PETAL_COLORS[petal_i] if tool == "flower" else Game.PETAL_COLORS[decor_i]
+			Art.flower_head(ci, "daisy", ci.size / 2, 0.42 * z + 0.12, col_p, Game.CENTER_COLORS[center_i]))
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		b.add_child(icon)
+		b.pressed.connect(func() -> void:
+			Game.play("tap", 1.3 - i * 0.2)
+			size_i = i
+			Game.say(["Small", "Medium", "Big"][i])
+			_rebuild_options())
+		col.add_child(b)
+	return col
 
 
 func _hint_label(text: String) -> Label:
@@ -229,7 +322,7 @@ func _hint_label(text: String) -> Label:
 func _kind_button(id: String) -> Button:
 	var selected := (id == flower_kind) if tool == "flower" else (id == decor_kind)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(68, 76)
+	b.custom_minimum_size = Vector2(60, 76)
 	b.focus_mode = Control.FOCUS_NONE
 	var st := Game.style(Color("#ffe9c7") if selected else Color.WHITE, 22,
 		5 if selected else 2, Color("#ffb627") if selected else Color("#e6c79c"))
@@ -238,11 +331,11 @@ func _kind_button(id: String) -> Button:
 	var icon := Doodle.make(func(ci: Control, tt: float) -> void:
 		var c := ci.size / 2
 		if Game.FLOWERS.has(id):
-			Art.flower_head(ci, id, c, 1.1, Game.PETAL_COLORS[petal_i], Game.CENTER_COLORS[center_i],
+			Art.flower_head(ci, id, c, 1.0, Game.PETAL_COLORS[petal_i], Game.CENTER_COLORS[center_i],
 				sin(tt * 2) * 0.06 if selected else 0.0)
 		else:
 			var col: Color = Game.PETAL_COLORS[decor_i] if id == decor_kind else Game.PETAL_COLORS[DECOR_DEFAULT_COLORS.get(id, 2)]
-			Art.item(ci, id, c + Vector2(0, 26), ICON_SCALE.get(id, 0.9), col, Color.WHITE, 1.0, tt))
+			Art.item(ci, id, c + Vector2(0, 26), ICON_SCALE.get(id, 0.85), col, Color.WHITE, 1.0, tt))
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b.add_child(icon)
 	b.pressed.connect(func() -> void:
@@ -261,7 +354,7 @@ func _swatch(col: Color, i: int, which: String) -> Button:
 	var cur := petal_i if which == "petal" else (center_i if which == "center" else decor_i)
 	var selected := cur == i
 	var b := Button.new()
-	var d := 42.0 if selected else 36.0
+	var d := 40.0 if selected else 34.0
 	b.custom_minimum_size = Vector2(d, d)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.focus_mode = Control.FOCUS_NONE
@@ -289,6 +382,224 @@ func _toast_msg(text: String, secs := 2.0) -> void:
 	tw.tween_property(_toast, "modulate:a", 0.0, 0.5)
 
 
+# ------------------------------------------------------------------ picture book
+
+func _open_picker() -> void:
+	_close_overlay()
+	_overlay = Control.new()
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0.1, 0.2, 0.3, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			_close_overlay())
+	_overlay.add_child(dim)
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", Game.style(Color("#fffaf0"), 36, 6, Color("#c77dff")))
+	_overlay.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	card.add_child(box)
+	box.add_child(Game.label("Pick a picture to color in", 40, Color("#9b5de5"), Color.WHITE))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	box.add_child(grid)
+	for id in ["free"] + Pictures.ORDER:
+		grid.add_child(_picture_card(id))
+	var close := Game.button("Close", Color("#8fa3b3"), 28, Vector2(180, 60))
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.pressed.connect(func() -> void:
+		Game.play("tap")
+		_close_overlay())
+	box.add_child(close)
+	await get_tree().process_frame
+	if is_instance_valid(card):
+		card.position = (size - card.size) / 2.0
+
+
+func _close_overlay() -> void:
+	if is_instance_valid(_overlay):
+		_overlay.queue_free()
+	_overlay = null
+
+
+func _picture_card(id: String) -> Button:
+	var open := Game.picture_unlocked(id)
+	var done: bool = Game.data.pictures_done.has(id)
+	var current: bool = id == Game.data.page
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(210, 128)
+	b.focus_mode = Control.FOCUS_NONE
+	var bg := Color.WHITE if open else Color("#e3e6e8")
+	var st := Game.style(bg, 20, 6 if current else 3, Color("#ffb627") if current else Color("#d9c8ef"))
+	for s in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(s, st)
+	var thumb := Doodle.make(func(ci: Control, _tt: float) -> void:
+		var area := Rect2(10, 8, ci.size.x - 20, ci.size.y - 44)
+		ci.draw_style_box(Game.style(Color("#8fd16a") if open else Color("#c9d0d4"), 10), area)
+		if not open:
+			var c := area.get_center()
+			ci.draw_arc(c + Vector2(0, -6), 11, PI, TAU, 12, Color.WHITE, 5, true)
+			ci.draw_rect(Rect2(c + Vector2(-15, -6), Vector2(30, 22)), Color.WHITE)
+			return
+		var xf := Pictures.fit(area.grow(-4))
+		if id != "free":
+			Pictures.draw_template(ci, id, xf, done, 0.0, 0.45)
+		_draw_thumb_items(ci, id, area.grow(-4), xf)
+		if done:
+			var sc := Vector2(ci.size.x - 22, 20)
+			ci.draw_colored_polygon(Art.star_pts(sc, 16, 7), Color("#ffb627"))
+			ci.draw_colored_polygon(Art.star_pts(sc, 12, 5), Color("#ffd23f")))
+	thumb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(thumb)
+	var l := Game.label(Pictures.NAMES[id] if open else "Locked", 22,
+		Color("#6b4226") if open else Color("#8a949a"), Color.WHITE)
+	Game.place(l, Control.PRESET_BOTTOM_WIDE, Vector2(0, -38), Vector2(0, 34))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(l)
+	b.pressed.connect(func() -> void:
+		if not open:
+			Game.play("again")
+			Game.wobble(b)
+			_toast_msg("Finish the picture before it to unlock this one!", 2.5)
+			return
+		Game.play("pop")
+		_switch_page(id))
+	return b
+
+
+## Little colored dots for what's planted on a page, drawn into a thumbnail.
+func _draw_thumb_items(ci: CanvasItem, id: String, area: Rect2, xf: Transform2D) -> void:
+	var list: Array = Game.data.pages.get(id, [])
+	var gr := garden_rect()
+	var to_design := Pictures.fit(gr).affine_inverse()
+	for it: Dictionary in list:
+		var head := _head_pos(it)
+		var p: Vector2
+		if id == "free":
+			p = area.position + (head - gr.position) / gr.size * area.size
+		else:
+			p = xf * (to_design * head)
+		var r := _head_radius(it) * (area.size.x / gr.size.x) * 0.8
+		Art.circle(ci, p, maxf(1.5, r), Color(it.c))
+
+
+func _switch_page(id: String) -> void:
+	_close_overlay()
+	Game.set_page(id)
+	_reset_fx()
+	for i in _fx.size():
+		_fx[i].born = t + i * 0.01  # everything springs up again
+	_greet()
+	if id == "free":
+		_toast_msg(Game.data.settings.get("garden_name", "My Garden"), 2.0)
+
+
+# ------------------------------------------------------------------ coverage
+
+## Fraction of the picture covered by flower heads (0..1).
+func coverage() -> float:
+	if not is_picture():
+		return 0.0
+	if not _coverage_dirty:
+		return _coverage
+	_coverage_dirty = false
+	var pts: Array = Pictures.samples(Game.data.page)
+	if pts.is_empty():
+		_coverage = 0.0
+		return 0.0
+	var xf := Pictures.fit(garden_rect())
+	var heads: Array = []
+	for it: Dictionary in Game.items():
+		heads.append([_head_pos(it), _head_radius(it)])
+	var covered := 0
+	for dp: Vector2 in pts:
+		var sp := xf * dp
+		for h in heads:
+			if sp.distance_squared_to(h[0]) <= h[1] * h[1]:
+				covered += 1
+				break
+	_coverage = float(covered) / pts.size()
+	return _coverage
+
+
+func _check_finished() -> void:
+	_coverage_dirty = true
+	if not is_picture() or Game.data.pictures_done.has(Game.data.page):
+		return
+	if coverage() >= Pictures.DONE_AT:
+		var page: String = Game.data.page
+		var next := Game.finish_picture(page)
+		_celebrate(page, next)
+
+
+func _celebrate(page: String, next: String) -> void:
+	Game.play("unlock")
+	var r := garden_rect()
+	for k in 90:
+		var col := Color.from_hsv(Game.rand().randf(), 0.6, 1.0)
+		_parts.append({
+			"p": Vector2(Game.rand().randf_range(r.position.x, r.end.x), r.position.y - 40),
+			"v": Vector2(Game.rand().randf_range(-80, 80), Game.rand().randf_range(-260, -60)),
+			"life": 2.2, "max": 2.2, "col": col, "kind": "star",
+		})
+	var nm: String = Pictures.NAMES[page]
+	var line := "You finished the %s! It looks beautiful!" % nm
+	if next != "":
+		line += " You unlocked the %s picture!" % Pictures.NAMES[next]
+	Game.say(line)
+	await get_tree().create_timer(1.2).timeout
+	if not is_inside_tree():
+		return
+	_close_overlay()
+	_overlay = Control.new()
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_overlay)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", Game.style(Color("#fffaf0"), 40, 6, Color("#ffd23f")))
+	_overlay.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	card.add_child(box)
+	box.add_child(Game.label("You made a %s!" % nm, 50, Color("#ff7a59"), Color.WHITE))
+	if next != "":
+		box.add_child(Game.label("New picture unlocked:", 28, Color("#2b4a6b"), Color.WHITE))
+		var preview := Doodle.make(func(ci: Control, _tt: float) -> void:
+			var area := Rect2(Vector2(20, 0), ci.size - Vector2(40, 0))
+			ci.draw_style_box(Game.style(Color("#8fd16a"), 16), area)
+			Pictures.draw_template(ci, next, Pictures.fit(area.grow(-8)), false, 0.0, 0.5), Vector2(420, 150))
+		box.add_child(preview)
+		box.add_child(Game.label(Pictures.NAMES[next], 40, Color("#9b5de5"), Color.WHITE))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 20)
+	box.add_child(row)
+	var keep := Game.button("Keep decorating", Color("#59b84f"), 28, Vector2(240, 76))
+	keep.pressed.connect(func() -> void:
+		Game.play("tap")
+		_close_overlay())
+	row.add_child(keep)
+	if next != "":
+		var go := Game.button("Start the %s" % Pictures.NAMES[next], Color("#9b5de5"), 28, Vector2(240, 76))
+		go.pressed.connect(func() -> void:
+			Game.play("tap")
+			_switch_page(next))
+		row.add_child(go)
+	await get_tree().process_frame
+	if is_instance_valid(card):
+		card.position = (size - card.size) / 2.0
+		card.pivot_offset = card.size / 2.0
+		card.scale = Vector2(0.6, 0.6)
+		card.create_tween().tween_property(card, "scale", Vector2.ONE, 0.4) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 # ------------------------------------------------------------------ input
 
 func _gui_input(event: InputEvent) -> void:
@@ -297,6 +608,8 @@ func _gui_input(event: InputEvent) -> void:
 			_pressing = true
 			_press_pos = event.position
 			_press_item = _hit(event.position)
+			if _press_item >= 0:
+				_grab = _item_pos(Game.items()[_press_item]) - event.position
 			_dragging = false
 			if tool == "water":
 				_water(event.position)
@@ -306,6 +619,7 @@ func _gui_input(event: InputEvent) -> void:
 				_dragging = false
 				Game.play("pop", 0.8)
 				Game.save_data()
+				_check_finished()
 			elif _press_pos.distance_to(event.position) < 14:
 				_tap(event.position)
 	elif event is InputEventMouseMotion and _pressing:
@@ -315,21 +629,23 @@ func _gui_input(event: InputEvent) -> void:
 		if _press_item >= 0 and (_dragging or _press_pos.distance_to(event.position) > 14):
 			_dragging = true
 			var r := garden_rect()
-			var p := (event.position as Vector2).clamp(r.position, r.end)
-			var it: Dictionary = Game.data.items[_press_item]
+			var p := ((event.position as Vector2) + _grab).clamp(r.position, r.end + Vector2(0, 40))
+			var it: Dictionary = Game.items()[_press_item]
 			it.x = (p.x - r.position.x) / r.size.x
 			it.y = (p.y - r.position.y) / r.size.y
 			_fx[_press_item].wiggle = t
+			_coverage_dirty = true
 
 
 func _hit(p: Vector2) -> int:
 	var best := -1
 	var best_y := -1.0
-	for i in Game.data.items.size():
-		var it: Dictionary = Game.data.items[i]
+	var list := Game.items()
+	for i in list.size():
+		var it: Dictionary = list[i]
 		var base := _item_pos(it)
 		var s := _item_scale(it)
-		var ext: Vector2 = HIT.get(it.id, Vector2(26, 80)) * s
+		var ext: Vector2 = HIT.get(it.id, Vector2(26, 86)) * s
 		var rect := Rect2(base.x - ext.x, base.y - ext.y, ext.x * 2, ext.y + 10 * s)
 		if rect.has_point(p) and base.y > best_y:
 			best = i
@@ -340,7 +656,7 @@ func _hit(p: Vector2) -> int:
 func _tap(p: Vector2) -> void:
 	match tool:
 		"flower", "decor":
-			if not garden_rect().has_point(p):
+			if not garden_rect().grow(20).has_point(p):
 				return
 			if tool == "decor" and decor_kind == "":
 				return
@@ -350,21 +666,30 @@ func _tap(p: Vector2) -> void:
 				Game.say("Out of seeds! Tap Grow Seeds to get more.")
 				Game.boing(_grow_btn, 0.25)
 				return
-			if Game.data.items.size() >= MAX_ITEMS:
-				_toast_msg("Your garden is full! Dig some up to make room.", 2.5)
+			if Game.items().size() >= MAX_ITEMS:
+				_toast_msg("This page is full! Dig some up to make room.", 2.5)
 				return
-			_plant(p)
+			plant_at(p)
 		"shovel":
 			var i := _hit(p)
 			if i >= 0:
 				_dig(i)
 
 
-func _plant(p: Vector2) -> void:
+## Plants the selected flower or thing so its head lands where she tapped.
+func plant_at(p: Vector2) -> void:
 	var r := garden_rect()
+	var z: float = Game.SIZES[size_i]
+	var lift := FLOWER_HEAD * stem() if tool == "flower" else DECOR_HEAD
+	var base := p
+	for k in 2:  # the scale depends on depth, so settle it in two steps
+		var s := _depth_scale((base.y - r.position.y) / r.size.y) * z
+		base = p + Vector2(0, lift * s)
+	base.y = minf(base.y, r.end.y + 40)
 	var it := {
-		"x": (p.x - r.position.x) / r.size.x,
-		"y": (p.y - r.position.y) / r.size.y,
+		"x": (base.x - r.position.x) / r.size.x,
+		"y": (base.y - r.position.y) / r.size.y,
+		"z": z,
 	}
 	if tool == "flower":
 		it.id = flower_kind
@@ -374,27 +699,29 @@ func _plant(p: Vector2) -> void:
 		it.id = decor_kind
 		it.c = Game.PETAL_COLORS[decor_i].to_html(false)
 		it.m = "ffffff"
-	Game.data.items.append(it)
+	Game.items().append(it)
 	_fx.append({"born": t, "wiggle": -10.0})
 	Game.data.seeds = int(Game.data.seeds) - 1
 	_seed_label.text = str(Game.data.seeds)
-	Game.play("plant", Game.rand().randf_range(0.9, 1.15))
+	Game.play("plant", Game.rand().randf_range(0.9, 1.15) / sqrt(z))
 	for k in 6:
-		_spark(p + Vector2(0, -10), Color("#fff4a3"), "star")
+		_spark(p, Color("#fff4a3"), "star")
 	Game.save_data()
+	_check_finished()
 
 
 func _dig(i: int) -> void:
-	var it: Dictionary = Game.data.items[i]
+	var it: Dictionary = Game.items()[i]
 	var p := _item_pos(it)
 	for k in 10:
 		_spark(p + Vector2(0, -20), Color("#a8714a"), "dirt")
-	Game.data.items.remove_at(i)
+	Game.items().remove_at(i)
 	_fx.remove_at(i)
 	Game.data.seeds = int(Game.data.seeds) + 1
 	_seed_label.text = str(Game.data.seeds)
 	Game.play("remove")
 	Game.save_data()
+	_coverage_dirty = true
 
 
 func _water(p: Vector2) -> void:
@@ -407,11 +734,11 @@ func _water(p: Vector2) -> void:
 	if t - _last_water > 0.22:
 		_last_water = t
 		Game.play("water", Game.rand().randf_range(0.9, 1.2))
-	for i in Game.data.items.size():
-		if _item_pos(Game.data.items[i]).distance_to(p) < 90 and t - _fx[i].wiggle > 0.6:
+	var list := Game.items()
+	for i in list.size():
+		if _head_pos(list[i]).distance_to(p) < 90 and t - _fx[i].wiggle > 0.6:
 			_fx[i].wiggle = t
-			_spark(_item_pos(Game.data.items[i]) + Vector2(0, -60 * _item_scale(Game.data.items[i])),
-				Color("#fff4a3"), "star")
+			_spark(_head_pos(list[i]), Color("#fff4a3"), "star")
 
 
 func _spark(p: Vector2, col: Color, kind: String) -> void:
@@ -436,19 +763,22 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	Art.backdrop(self, size, t, HORIZON)
-	_draw_sign()
-	# A few grass tufts so the lawn isn't flat.
 	var r := garden_rect()
+	# A few grass tufts so the lawn isn't flat.
 	for i in 26:
 		var gp := Vector2(fmod(i * 173.0, r.size.x) + r.position.x, fmod(i * 97.0, r.size.y) + r.position.y)
 		for k in 3:
 			Art.line(self, gp + Vector2(k * 5 - 5, 0), gp + Vector2(k * 7 - 7, -10), Color("#6ab04c"), 3)
+	if is_picture():
+		Pictures.draw_template(self, Game.data.page, Pictures.fit(r),
+			Game.data.pictures_done.has(Game.data.page), t)
 	# Items, back to front.
-	var order: Array = range(Game.data.items.size())
+	var list := Game.items()
+	var order: Array = range(list.size())
 	order.sort_custom(func(a: int, b: int) -> bool:
-		return float(Game.data.items[a].y) < float(Game.data.items[b].y))
+		return float(list[a].y) < float(list[b].y))
 	for i in order:
-		var it: Dictionary = Game.data.items[i]
+		var it: Dictionary = list[i]
 		var fx: Dictionary = _fx[i]
 		var base := _item_pos(it)
 		var s := _item_scale(it)
@@ -459,14 +789,15 @@ func _draw() -> void:
 			sway += sin(wt * 18.0) * 0.25 * (1.0 - wt)
 		if _dragging and i == _press_item:
 			Art.ellipse(self, base, 34 * s, 10 * s, Color(1, 1, 0.6, 0.6))
-		Art.item(self, it.id, base, s, Color(it.c), Color(it.m), grow, t + i, sway)
+		Art.item(self, it.id, base, s, Color(it.c), Color(it.m), grow, t + i, sway, stem())
 	# A friendly bee buzzing around.
-	var bp := Vector2(size.x * 0.5 + sin(t * 0.37) * size.x * 0.35, r.position.y + 40 + sin(t * 0.83) * 60)
+	var bp := Vector2(size.x * 0.5 + sin(t * 0.37) * size.x * 0.35, r.position.y + 20 + sin(t * 0.83) * 40)
 	Art.bee(self, bp, 1.1, Color("#ffd23f"), t)
+	_draw_sign()
 	for p in _parts:
 		var k: float = p.life / p.max
 		var col: Color = p.col
-		col.a = k
+		col.a = minf(1.0, k * 1.5)
 		match p.kind:
 			"star":
 				draw_colored_polygon(Art.star_pts(p.p, 9 * k + 3, 4 * k + 1.5), col)
@@ -477,16 +808,33 @@ func _draw() -> void:
 
 
 func _draw_sign() -> void:
-	var gname: String = Game.data.settings.get("garden_name", "My Garden")
+	var page: String = Game.data.page
+	var title: String = Game.data.settings.get("garden_name", "My Garden") if page == "free" \
+		else Pictures.NAMES[page]
 	var font := get_theme_default_font()
-	var fs := 34
-	var tw := font.get_string_size(gname, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var c := Vector2(size.x / 2 - 40, 58)
-	var w := tw + 50
+	var fs := 32
+	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var c := Vector2(size.x / 2 - 10, 46)
+	var w := maxf(tw + 50, 200.0)
 	draw_rect(Rect2(c.x - w / 2 + 20, c.y + 20, 10, HORIZON - c.y - 10), Color("#8a5a44"))
 	draw_rect(Rect2(c.x + w / 2 - 30, c.y + 20, 10, HORIZON - c.y - 10), Color("#8a5a44"))
-	draw_style_box(Game.style(Color("#c98b4a"), 14, 4, Color("#8a5a44")), Rect2(c.x - w / 2, c.y - 28, w, 58))
-	draw_string_outline(font, Vector2(c.x - tw / 2, c.y + 12), gname, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+	draw_style_box(Game.style(Color("#c98b4a"), 14, 4, Color("#8a5a44")), Rect2(c.x - w / 2, c.y - 28, w, 56))
+	draw_string_outline(font, Vector2(c.x - tw / 2, c.y + 11), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 		6, Color("#6b4226"))
-	draw_string(font, Vector2(c.x - tw / 2, c.y + 12), gname, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+	draw_string(font, Vector2(c.x - tw / 2, c.y + 11), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 		Color("#fff4e0"))
+	if not is_picture():
+		return
+	# Progress bar: full when the picture counts as finished.
+	var done: bool = Game.data.pictures_done.has(page)
+	var frac := 1.0 if done else clampf(coverage() / Pictures.DONE_AT, 0.0, 1.0)
+	var bar := Rect2(c.x - 130, c.y + 38, 260, 26)
+	draw_style_box(Game.style(Color(1, 1, 1, 0.9), 13), bar)
+	if frac > 0.02:
+		var fill := Rect2(bar.position + Vector2(4, 4), Vector2((bar.size.x - 8) * frac, bar.size.y - 8))
+		var fs_box := Game.style(Color("#ffb627") if done else Color("#ff7aa2"), 9)
+		fs_box.shadow_size = 0
+		draw_style_box(fs_box, fill)
+	var star_c := bar.end + Vector2(18, -13)
+	draw_colored_polygon(Art.star_pts(star_c, 17, 7.5), Color("#ffb627") if done else Color(1, 1, 1, 0.8))
+	draw_colored_polygon(Art.star_pts(star_c, 12, 5.5), Color("#ffd23f") if done else Color("#e6e9eb"))

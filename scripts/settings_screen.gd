@@ -4,6 +4,13 @@ extends Control
 signal done
 
 var _reset_armed := false
+var _level_controls: Array = []  # greyed out while difficulty is automatic
+
+
+func _set_levels_locked(locked: bool) -> void:
+	for b: Button in _level_controls:
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if locked else Control.MOUSE_FILTER_STOP
+		b.modulate = Color(1, 1, 1, 0.55) if locked else Color.WHITE
 
 
 func _ready() -> void:
@@ -51,31 +58,48 @@ func _ready() -> void:
 		Game.data.settings.garden_name = s if s.strip_edges() != "" else "My Garden")
 	box.add_child(name_edit)
 
+	box.add_child(_heading("Difficulty"))
+	var auto := _toggle("Adjust difficulty automatically", bool(Game.data.settings.auto_level),
+		func(on: bool) -> void:
+			Game.data.settings.auto_level = on
+			if on:
+				Game.levels_from_settings()
+			_set_levels_locked(on), Vector2(460, 56))
+	auto.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	box.add_child(auto)
+	box.add_child(_note("When this is on, each skill (×, +, −) steps up a notch when she gets 95% or more right on the first try, and down a notch below 80%, looking at her last 10-20 answers. The settings below then follow along on their own. Turn it off to choose them yourself."))
+
 	box.add_child(_heading("Times tables to practise"))
 	var tables := HBoxContainer.new()
 	tables.add_theme_constant_override("separation", 8)
 	box.add_child(tables)
 	for n in range(1, 13):
-		tables.add_child(_toggle("×%d" % n, Game.data.settings.tables.has(n), func(on: bool) -> void:
+		var tb := _toggle("×%d" % n, Game.data.settings.tables.has(n), func(on: bool) -> void:
 			if on and not Game.data.settings.tables.has(n):
 				Game.data.settings.tables.append(n)
 			elif not on:
-				Game.data.settings.tables.erase(n), Vector2(66, 56)))
-	box.add_child(_note("Turn on \"Level up by herself\" below and new tables unlock as she earns 3 stars."))
+				Game.data.settings.tables.erase(n), Vector2(66, 56))
+		tables.add_child(tb)
+		_level_controls.append(tb)
 
 	box.add_child(_heading("Biggest number in a row (×1 to ×?)"))
 	box.add_child(_choice([5, 10, 12], int(Game.data.settings.max_factor), func(v: int) -> void:
-		Game.data.settings.max_factor = v))
+		Game.data.settings.max_factor = v, true))
 
-	box.add_child(_heading("Adding and taking away, up to"))
-	box.add_child(_choice([10, 20, 50, 100], int(Game.data.settings.add_max), func(v: int) -> void:
-		Game.data.settings.add_max = v))
+	box.add_child(_heading("Adding, up to"))
+	box.add_child(_choice(Game.RANGE_LADDER, int(Game.data.settings.add_max), func(v: int) -> void:
+		Game.data.settings.add_max = v, true))
+
+	box.add_child(_heading("Taking away, up to"))
+	box.add_child(_choice(Game.RANGE_LADDER, int(Game.data.settings.get("sub_max", 20)), func(v: int) -> void:
+		Game.data.settings.sub_max = v, true))
+	_set_levels_locked(bool(Game.data.settings.auto_level))
 
 	box.add_child(_heading("Options"))
 	var opts := HBoxContainer.new()
 	opts.add_theme_constant_override("separation", 12)
 	box.add_child(opts)
-	for spec in [["auto_level", "Level up by herself"], ["voice", "Read aloud"], ["sound", "Sounds"]]:
+	for spec in [["voice", "Read aloud"], ["sound", "Sounds"]]:
 		var key: String = spec[0]
 		opts.add_child(_toggle(spec[1], bool(Game.data.settings[key]), func(on: bool) -> void:
 			Game.data.settings[key] = on, Vector2(250, 56)))
@@ -151,6 +175,9 @@ func _progress_text() -> String:
 			tricky.append([int(st.wrong) - int(st.streak), k])
 	if right + wrong > 0:
 		lines.append("Right on the first try: %d%%" % roundi(100.0 * right / (right + wrong)))
+	var lv: Dictionary = Game.data.adapt
+	lines.append("Current level:  × rung %d of %d,  + up to %d,  − up to %d" % [int(lv.mul.level) + 1,
+		Game.MUL_LADDER.size(), int(Game.data.settings.add_max), int(Game.data.settings.get("sub_max", 20))])
 	var stars: Array = []
 	for n in Game.data.settings.tables:
 		stars.append("×%d: %d/3 stars" % [n, Game.table_stars(n)])
@@ -204,7 +231,7 @@ func _toggle(text: String, on: bool, cb: Callable, min_size: Vector2) -> Button:
 	return b
 
 
-func _choice(values: Array, current: int, cb: Callable) -> HBoxContainer:
+func _choice(values: Array, current: int, cb: Callable, is_level := false) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var group := ButtonGroup.new()
@@ -214,4 +241,6 @@ func _choice(values: Array, current: int, cb: Callable) -> HBoxContainer:
 				cb.call(v), Vector2(100, 56))
 		b.button_group = group
 		row.add_child(b)
+		if is_level:
+			_level_controls.append(b)
 	return row

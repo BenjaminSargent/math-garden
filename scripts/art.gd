@@ -58,16 +58,16 @@ static func heart_pts(c: Vector2, size: float, rot := 0.0) -> PackedVector2Array
 ## Draws a flower standing on `base` (where the stem meets the ground).
 ## grow 0..1 animates it sprouting; sway is a small side-to-side angle.
 static func flower(ci: CanvasItem, kind: String, base: Vector2, s: float, petal: Color,
-		center: Color, grow := 1.0, sway := 0.0) -> void:
+		center: Color, grow := 1.0, sway := 0.0, stem := 1.0) -> void:
 	if grow <= 0.0 or s < 0.03:
 		return
 	var g := clampf(grow, 0.0, 1.0)
-	var h := 62.0 * s * minf(1.0, g * 1.6)
+	var h := 62.0 * s * stem * minf(1.0, g * 1.6)
 	var top := base + Vector2(0, -h).rotated(sway)
 	# Ground shadow.
 	ellipse(ci, base + Vector2(0, 2 * s), 16 * s, 5 * s, Color(0, 0, 0, 0.12))
 	if kind == "bell":
-		_bells(ci, base, s, petal, g, sway)
+		_bells(ci, base, s, petal, g, sway, stem)
 		return
 	# Stem and leaves.
 	line(ci, base, top, STEM, 5 * s)
@@ -149,8 +149,9 @@ static func flower_head(ci: CanvasItem, kind: String, c: Vector2, s: float, peta
 			circle(ci, c, 6 * s, center)
 
 
-static func _bells(ci: CanvasItem, base: Vector2, s: float, col: Color, g: float, sway: float) -> void:
-	var h := 66.0 * s * minf(1.0, g * 1.6)
+static func _bells(ci: CanvasItem, base: Vector2, s: float, col: Color, g: float, sway: float,
+		stem := 1.0) -> void:
+	var h := 66.0 * s * stem * minf(1.0, g * 1.6)
 	var top := base + Vector2(10 * s, -h).rotated(sway)
 	var ctrl := base + Vector2(-8 * s, -h * 0.7).rotated(sway)
 	var prev := base
@@ -346,9 +347,9 @@ static func seed_icon(ci: CanvasItem, c: Vector2, s: float) -> void:
 
 ## Draws any garden item by id (used by the garden and the unlock card).
 static func item(ci: CanvasItem, id: String, base: Vector2, s: float, col: Color, center: Color,
-		grow := 1.0, t := 0.0, sway := 0.0) -> void:
+		grow := 1.0, t := 0.0, sway := 0.0, stem := 1.0) -> void:
 	if Game.FLOWERS.has(id):
-		flower(ci, id, base, s, col, center, grow, sway)
+		flower(ci, id, base, s, col, center, grow, sway, stem)
 		return
 	if grow <= 0.0:
 		return

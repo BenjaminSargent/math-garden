@@ -178,8 +178,8 @@ func _on_answer(b: Button, value: int) -> void:
 		Game.record(p, tries == 0)
 		if tries == 0:
 			first_try_count += 1
-		Game.data.seeds = int(Game.data.seeds) + 1
-		seeds_earned += 1
+		Game.data.seeds = int(Game.data.seeds) + Game.SEEDS_PER_PROBLEM
+		seeds_earned += Game.SEEDS_PER_PROBLEM
 		_seed_label.text = str(Game.data.seeds)
 		Game.boing(_seed_label.get_parent(), 0.3)
 		Game.play("correct")
@@ -243,7 +243,7 @@ func _finish_round() -> void:
 	var unlock := Game.next_unlock()
 	if unlock != "":
 		Game.data.unlocked.append(unlock)
-	var level_msg := Game.maybe_level_up()
+	var level_msg := ""  # difficulty adapts quietly in Game.record()
 	Game.save_data()
 	_seed_label.text = str(Game.data.seeds)
 	_show_summary(unlock, level_msg)

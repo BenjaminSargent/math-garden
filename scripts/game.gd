@@ -3,10 +3,29 @@ extends Node
 
 const SAVE_PATH := "user://math_garden_save.json"
 const PROBLEMS_PER_ROUND := 6
-const START_SEEDS := 5
-const ROUND_BONUS_SEEDS := 2
+const START_SEEDS := 15
+const SEEDS_PER_PROBLEM := 3
+const ROUND_BONUS_SEEDS := 4
+## Flower sizes she can pick: small, medium, big.
+const SIZES := [0.6, 0.9, 1.25]
 ## Times tables unlock in this order as she masters the ones she has.
 const TABLE_ORDER := [2, 10, 5, 3, 4, 6, 8, 7, 9]
+
+## Adaptive difficulty. Each skill keeps her recent first-try results; once there are
+## at least ADAPT_MIN of them, 95%+ right steps that skill up a notch and under 80%
+## steps it down. The record is then cleared so it never jumps twice in a row.
+const ADAPT_WINDOW := 20
+const ADAPT_MIN := 10
+const ADAPT_UP := 0.95
+const ADAPT_DOWN := 0.80
+## Multiplication rungs: [tables, biggest number in a row].
+const MUL_LADDER := [
+	[[2, 10], 5], [[2, 10, 5], 5], [[2, 10, 5], 10], [[2, 10, 5, 3], 10],
+	[[2, 10, 5, 3, 4], 10], [[2, 10, 5, 3, 4, 6], 10], [[2, 10, 5, 3, 4, 6, 8], 10],
+	[[2, 10, 5, 3, 4, 6, 8, 7], 10], [[2, 10, 5, 3, 4, 6, 8, 7, 9], 10],
+]
+## Adding and taking away: the biggest number used.
+const RANGE_LADDER := [10, 15, 20, 30, 50, 100]
 
 ## Everything she can plant, in the order new ones unlock (one per finished round).
 const STARTER_ITEMS := ["daisy", "tulip"]
@@ -64,17 +83,25 @@ func _ready() -> void:
 func default_data() -> Dictionary:
 	return {
 		"seeds": START_SEEDS,
-		"items": [],
+		"pages": {"free": []},  # picture id -> planted items
+		"page": "heart",  # the picture she's working on
+		"pictures_done": [],
 		"unlocked": STARTER_ITEMS.duplicate(),
 		"rounds": 0,
 		"solved": 0,
 		"stats": {},
+		"adapt": {
+			"mul": {"level": 0, "recent": []},
+			"add": {"level": 2, "recent": []},
+			"sub": {"level": 2, "recent": []},
+		},
 		"missed": [],
 		"settings": {
 			"tables": [2, 10],
 			"max_factor": 5,
 			"add_max": 20,
-			"auto_level": true,
+			"sub_max": 20,
+			"auto_level": true,  # adaptive difficulty
 			"voice": true,
 			"sound": true,
 			"garden_name": "My Garden",
@@ -98,9 +125,21 @@ func load_data() -> void:
 					data.settings[sk] = parsed[k][sk]
 			else:
 				data[k] = parsed[k]
+	# Older saves kept one garden in "items": it becomes the Free Garden page.
+	if parsed is Dictionary and parsed.has("items") and not parsed.has("pages"):
+		data.pages = {"free": parsed["items"]}
+		data.page = "free" if not parsed["items"].is_empty() else "heart"
+	data.erase("items")
 	# JSON numbers load as floats; counts and tables are used as ints.
 	for k in ["seeds", "rounds", "solved"]:
 		data[k] = int(data[k])
+	for skill in ["mul", "add", "sub"]:
+		if not data.adapt.has(skill):
+			data.adapt[skill] = default_data().adapt[skill]
+		data.adapt[skill].level = int(data.adapt[skill].level)
+	if parsed is Dictionary and not parsed.has("adapt"):
+		levels_from_settings()  # an older save: start from what it had
+	apply_levels()
 	var tables: Array = []
 	for t in data.settings.tables:
 		tables.append(int(t))
@@ -125,6 +164,38 @@ func reset_garden() -> void:
 
 func setting(key: String) -> Variant:
 	return data.settings[key]
+
+
+## The items planted on the current page (a live reference: change it in place).
+func items() -> Array:
+	if not data.pages.has(data.page):
+		data.pages[data.page] = []
+	return data.pages[data.page]
+
+
+func set_page(id: String) -> void:
+	data.page = id
+	items()
+	save_data()
+
+
+func picture_unlocked(id: String) -> bool:
+	if id == "free":
+		return true
+	var i := Pictures.ORDER.find(id)
+	return i == 0 or (i > 0 and data.pictures_done.has(Pictures.ORDER[i - 1]))
+
+
+## Marks a picture finished. Returns the picture this unlocks, or "".
+func finish_picture(id: String) -> String:
+	if data.pictures_done.has(id):
+		return ""
+	data.pictures_done.append(id)
+	save_data()
+	var i := Pictures.ORDER.find(id)
+	if i >= 0 and i + 1 < Pictures.ORDER.size():
+		return Pictures.ORDER[i + 1]
+	return ""
 
 
 func next_unlock() -> String:
@@ -223,7 +294,7 @@ func _make_add() -> Dictionary:
 
 
 func _make_sub() -> Dictionary:
-	var top: int = int(data.settings.add_max)
+	var top: int = int(data.settings.get("sub_max", data.settings.add_max))
 	var a := _rng.randi_range(3, top)
 	var b := _rng.randi_range(1, a - 1)
 	return problem_from_key("sub:%d:%d" % [a, b])
@@ -310,6 +381,64 @@ func record(p: Dictionary, first_try: bool) -> void:
 			data.missed.pop_front()
 	data.stats[key] = st
 	data.solved = int(data.solved) + 1
+	_adapt(p.op, first_try)
+
+
+func _adapt(skill: String, first_try: bool) -> void:
+	if not data.adapt.has(skill):
+		return
+	var a: Dictionary = data.adapt[skill]
+	var recent: Array = a.recent
+	recent.append(first_try)
+	while recent.size() > ADAPT_WINDOW:
+		recent.pop_front()
+	if not data.settings.auto_level or recent.size() < ADAPT_MIN:
+		return
+	var right := recent.count(true)
+	var acc := float(right) / recent.size()
+	var top := (MUL_LADDER.size() if skill == "mul" else RANGE_LADDER.size()) - 1
+	var level := int(a.level)
+	if acc >= ADAPT_UP and level < top:
+		a.level = level + 1
+	elif acc < ADAPT_DOWN and level > 0:
+		a.level = level - 1
+	else:
+		return
+	recent.clear()
+	apply_levels()
+
+
+## Writes the adaptive levels into the practice settings (when auto is on).
+func apply_levels() -> void:
+	if not data.settings.auto_level:
+		return
+	var rung: Array = MUL_LADDER[clampi(int(data.adapt.mul.level), 0, MUL_LADDER.size() - 1)]
+	data.settings.tables = (rung[0] as Array).duplicate()
+	data.settings.max_factor = rung[1]
+	data.settings.add_max = RANGE_LADDER[clampi(int(data.adapt.add.level), 0, RANGE_LADDER.size() - 1)]
+	data.settings.sub_max = RANGE_LADDER[clampi(int(data.adapt.sub.level), 0, RANGE_LADDER.size() - 1)]
+
+
+## When a grown-up turns auto back on, carry on from whatever they had set.
+func levels_from_settings() -> void:
+	var mul := 0
+	for i in MUL_LADDER.size():
+		var ok := int(MUL_LADDER[i][1]) <= int(data.settings.max_factor)
+		for t in MUL_LADDER[i][0]:
+			if not data.settings.tables.has(t):
+				ok = false
+		if ok:
+			mul = i
+	data.adapt.mul.level = mul
+	for skill in ["add", "sub"]:
+		var top: int = int(data.settings.get(skill + "_max", 20))
+		var lv := 0
+		for i in RANGE_LADDER.size():
+			if RANGE_LADDER[i] <= top:
+				lv = i
+		data.adapt[skill].level = lv
+		data.adapt[skill].recent = []
+	data.adapt.mul.recent = []
 
 
 ## 0-3 stars for a times table, from how many of its facts she knows.
@@ -330,22 +459,6 @@ func table_stars(t: int) -> int:
 	return 0
 
 
-## Grows the multiplication level when every table she has is at 3 stars.
-## Returns a message to celebrate, or "".
-func maybe_level_up() -> String:
-	if not data.settings.auto_level:
-		return ""
-	for t in data.settings.tables:
-		if table_stars(t) < 3:
-			return ""
-	if int(data.settings.max_factor) < 10:
-		data.settings.max_factor = 10
-		return "Bigger rows unlocked! Now up to 10 in a row."
-	for t in TABLE_ORDER:
-		if not data.settings.tables.has(t):
-			data.settings.tables.append(t)
-			return "New times table: ×%d!" % t
-	return ""
 
 
 # ---------------------------------------------------------------- speech
