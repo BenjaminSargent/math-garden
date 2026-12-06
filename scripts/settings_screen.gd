@@ -134,7 +134,7 @@ func _voice_row() -> HBoxContainer:
 	var test := Game.button("Try it", Color("#ffb627"), 26, Vector2(130, 56))
 	test.pressed.connect(func() -> void:
 		Game.play("tap")
-		Game.say(Game.SAMPLE_LINE))
+		Game.say(Game.SAMPLE_LINE, true))
 	row.add_child(test)
 	var note := _text("The voice is built into the game, so it sounds the same on every device.", 22,
 		Color("#4a5a6a"))

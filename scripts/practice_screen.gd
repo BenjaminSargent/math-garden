@@ -66,7 +66,7 @@ func _build() -> void:
 	hear.pressed.connect(func() -> void:
 		Game.play("tap")
 		if index < problems.size():
-			Game.say(problems[index].say))
+			Game.say(problems[index].say, true))
 	add_child(hear)
 
 	_progress = Doodle.make(_draw_progress)

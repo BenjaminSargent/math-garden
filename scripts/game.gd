@@ -525,8 +525,9 @@ func _voice_clip(text: String) -> AudioStream:
 
 
 ## Speaks one line, or a list of lines one after another. Interrupts what was playing.
-func say(lines: Variant) -> void:
-	if not data.settings.voice or test_mode:
+## force: speak even when "Read aloud" is off (for buttons she taps to hear something).
+func say(lines: Variant, force := false) -> void:
+	if (not data.settings.voice and not force) or test_mode:
 		return
 	_voice_queue.clear()
 	_voice_player.stop()
