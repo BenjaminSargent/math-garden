@@ -1,0 +1,598 @@
+extends Node
+## Autoload "Game": save data, the problem maker, sounds, speech and UI helpers.
+
+const SAVE_PATH := "user://math_garden_save.json"
+const PROBLEMS_PER_ROUND := 6
+const START_SEEDS := 5
+const ROUND_BONUS_SEEDS := 2
+## Times tables unlock in this order as she masters the ones she has.
+const TABLE_ORDER := [2, 10, 5, 3, 4, 6, 8, 7, 9]
+
+## Everything she can plant, in the order new ones unlock (one per finished round).
+const STARTER_ITEMS := ["daisy", "tulip"]
+const UNLOCK_ORDER := [
+	"sunflower", "butterfly", "mushroom", "rose", "stone", "ladybug", "bell", "pond",
+	"bush", "star", "snail", "fence", "heart", "tree", "bunny", "rainbow",
+]
+const FLOWERS := ["daisy", "tulip", "sunflower", "rose", "bell", "star", "heart", "rainbow"]
+const NICE_NAMES := {
+	"daisy": "Daisy", "tulip": "Tulip", "sunflower": "Sunflower", "rose": "Rose",
+	"bell": "Bluebells", "star": "Star Flower", "heart": "Heart Flower",
+	"rainbow": "Rainbow Flower", "butterfly": "Butterfly", "mushroom": "Mushroom",
+	"stone": "Stepping Stone", "ladybug": "Ladybug", "pond": "Pond", "bush": "Berry Bush",
+	"snail": "Snail", "fence": "Fence", "tree": "Apple Tree", "bunny": "Bunny",
+}
+
+const PETAL_COLORS := [
+	Color("#ff5d8f"), Color("#ff9ec4"), Color("#e8434b"), Color("#ff8c42"),
+	Color("#ffd23f"), Color("#fff4e0"), Color("#9be564"), Color("#3fd0c9"),
+	Color("#4c9aff"), Color("#7b6cff"), Color("#c77dff"), Color("#8a5a44"),
+]
+const CENTER_COLORS := [
+	Color("#ffd23f"), Color("#ff8c42"), Color("#6b4226"), Color("#ffffff"), Color("#2b2d42"),
+]
+
+const PRAISE := [
+	"Great job!", "You did it!", "Wonderful!", "Blooming brilliant!", "Super!",
+	"Way to go!", "Amazing!", "You're a star!", "Fantastic!",
+]
+
+var data: Dictionary = {}
+## Set by the self-test so nothing is saved or spoken.
+var test_mode := false
+var theme: Theme
+var _players: Array[AudioStreamPlayer] = []
+var _sounds: Dictionary = {}
+var _voice_id := ""
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	load_data()
+	_build_theme()
+	_build_sounds()
+	for i in 6:
+		var p := AudioStreamPlayer.new()
+		p.volume_db = -6.0
+		add_child(p)
+		_players.append(p)
+
+
+# ---------------------------------------------------------------- save data
+
+func default_data() -> Dictionary:
+	return {
+		"seeds": START_SEEDS,
+		"items": [],
+		"unlocked": STARTER_ITEMS.duplicate(),
+		"rounds": 0,
+		"solved": 0,
+		"stats": {},
+		"missed": [],
+		"settings": {
+			"tables": [2, 10],
+			"max_factor": 5,
+			"add_max": 20,
+			"auto_level": true,
+			"voice": true,
+			"sound": true,
+			"garden_name": "My Garden",
+			"voice_id": "",
+		},
+	}
+
+
+func load_data() -> void:
+	data = default_data()
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if parsed is Dictionary:
+		for k in parsed:
+			if k == "settings" and parsed[k] is Dictionary:
+				for sk in parsed[k]:
+					data.settings[sk] = parsed[k][sk]
+			else:
+				data[k] = parsed[k]
+	# JSON numbers load as floats; counts and tables are used as ints.
+	for k in ["seeds", "rounds", "solved"]:
+		data[k] = int(data[k])
+	var tables: Array = []
+	for t in data.settings.tables:
+		tables.append(int(t))
+	data.settings.tables = tables
+
+
+func save_data() -> void:
+	if test_mode:
+		return
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data))
+		f.close()
+
+
+func reset_garden() -> void:
+	var keep: Dictionary = data.settings.duplicate(true)
+	data = default_data()
+	data.settings = keep
+	save_data()
+
+
+func setting(key: String) -> Variant:
+	return data.settings[key]
+
+
+func next_unlock() -> String:
+	for id in UNLOCK_ORDER:
+		if not data.unlocked.has(id):
+			return id
+	return ""
+
+
+# ---------------------------------------------------------------- problems
+
+## mode: "mul", "add", "sub", "mix", or "table:N" for one times table.
+func make_round(mode: String) -> Array:
+	var ops: Array = []
+	match mode:
+		"mix":
+			ops = ["mul", "mul", "mul", "add", "add", "sub"]
+			ops.shuffle()
+		_:
+			for i in PROBLEMS_PER_ROUND:
+				ops.append(mode)
+	var out: Array = []
+	var seen := {}
+	for op in ops:
+		var p: Dictionary = {}
+		for attempt in 12:  # avoid repeating a problem inside one round
+			p = make_problem(op)
+			if not seen.has(p.key):
+				break
+		seen[p.key] = true
+		out.append(p)
+	return out
+
+
+func make_problem(op: String) -> Dictionary:
+	# Sometimes bring back one she missed before.
+	var kind := op.split(":")[0]
+	if not data.missed.is_empty() and _rng.randf() < 0.3:
+		for m in data.missed:
+			if m.begins_with(kind) or (kind == "table" and m.begins_with("mul")):
+				if kind == "table" and int(m.split(":")[1]) != int(op.split(":")[1]):
+					continue
+				return problem_from_key(m)
+	match kind:
+		"add":
+			return _make_add()
+		"sub":
+			return _make_sub()
+		"table":
+			return _make_mul([int(op.split(":")[1])])
+		_:
+			return _make_mul(data.settings.tables)
+
+
+func _make_mul(tables: Array) -> Dictionary:
+	if tables.is_empty():
+		tables = [2]
+	var top_f: int = int(data.settings.max_factor)
+	# Weighted pick: facts she hasn't got down yet come up more.
+	var facts: Array = []
+	var weights: Array = []
+	for t in tables:
+		for f in range(1, top_f + 1):
+			var key := "mul:%d:%d" % [t, f]
+			facts.append(key)
+			var st: Dictionary = data.stats.get(key, {})
+			var streak: int = int(st.get("streak", 0))
+			var w := maxf(0.25, 2.0 - streak * 0.5)
+			if f == 1:
+				w *= 0.4  # x1 facts are less interesting
+			weights.append(w)
+	var total := 0.0
+	for w in weights:
+		total += w
+	var r := _rng.randf() * total
+	for i in facts.size():
+		r -= weights[i]
+		if r <= 0.0:
+			return problem_from_key(facts[i])
+	return problem_from_key(facts[-1])
+
+
+func _make_add() -> Dictionary:
+	var top: int = int(data.settings.add_max)
+	var a := _rng.randi_range(1, top - 1)
+	var b := _rng.randi_range(1, top - a)
+	if top <= 20 and _rng.randf() < 0.35:
+		# A "make ten" helper fact: one number is 8 or 9.
+		a = _rng.randi_range(7, 9)
+		b = _rng.randi_range(2, mini(9, top - a))
+	if _rng.randf() < 0.5:
+		var tmp := a
+		a = b
+		b = tmp
+	return problem_from_key("add:%d:%d" % [a, b])
+
+
+func _make_sub() -> Dictionary:
+	var top: int = int(data.settings.add_max)
+	var a := _rng.randi_range(3, top)
+	var b := _rng.randi_range(1, a - 1)
+	return problem_from_key("sub:%d:%d" % [a, b])
+
+
+func problem_from_key(key: String) -> Dictionary:
+	var parts := key.split(":")
+	var kind := parts[0]
+	var a := int(parts[1])
+	var b := int(parts[2])
+	var p := {"key": key, "op": kind}
+	match kind:
+		"mul":
+			# a is the table, b the factor. Draw it as `rows` rows of `cols`.
+			# Keep at most 5 rows when we can so the picture stays roomy.
+			var rows := b
+			var cols := a
+			if rows > cols and rows > 5:
+				rows = a
+				cols = b
+			p.rows = rows
+			p.cols = cols
+			p.answer = a * b
+			p.text = "%d × %d" % [rows, cols]
+			p.words = "%d %s of %d flowers" % [rows, "row" if rows == 1 else "rows", cols]
+			p.say = "%d rows of %d. What is %d times %d?" % [rows, cols, rows, cols]
+		"add":
+			p.a = a
+			p.b = b
+			p.answer = a + b
+			p.text = "%d + %d" % [a, b]
+			p.words = "%d bees and %d more bees fly in" % [a, b]
+			p.say = "%d bees, and %d more bees fly in. What is %d plus %d?" % [a, b, a, b]
+		"sub":
+			p.a = a
+			p.b = b
+			p.answer = a - b
+			p.text = "%d − %d" % [a, b]
+			p.words = "%d carrots. Bunny eats %d!" % [a, b]
+			p.say = "%d carrots. Bunny eats %d. What is %d minus %d?" % [a, b, a, b]
+	p.choices = _choices(p)
+	return p
+
+
+func _choices(p: Dictionary) -> Array:
+	var ans: int = p.answer
+	var cands: Array = []
+	match p.op:
+		"mul":
+			cands = [ans + p.cols, ans - p.cols, ans + p.rows, ans - p.rows,
+				ans + 1, ans - 1, p.rows + p.cols, ans + 2]
+		_:
+			cands = [ans + 1, ans - 1, ans + 2, ans - 2, ans + 10, ans - 10, ans + 3]
+	cands.shuffle()
+	var out := [ans]
+	for c in cands:
+		if out.size() >= 4:
+			break
+		if c >= 0 and not out.has(c):
+			out.append(c)
+	var n := 1
+	while out.size() < 4:
+		if not out.has(ans + n):
+			out.append(ans + n)
+		n += 1
+	out.shuffle()
+	return out
+
+
+## Call once per problem with whether she got it on the first try.
+func record(p: Dictionary, first_try: bool) -> void:
+	var key: String = p.key
+	var st: Dictionary = data.stats.get(key, {"right": 0, "wrong": 0, "streak": 0})
+	if first_try:
+		st.right = int(st.right) + 1
+		st.streak = int(st.streak) + 1
+		data.missed.erase(key)
+	else:
+		st.wrong = int(st.wrong) + 1
+		st.streak = 0
+		if not data.missed.has(key):
+			data.missed.append(key)
+		while data.missed.size() > 20:
+			data.missed.pop_front()
+	data.stats[key] = st
+	data.solved = int(data.solved) + 1
+
+
+## 0-3 stars for a times table, from how many of its facts she knows.
+func table_stars(t: int) -> int:
+	var top_f: int = int(data.settings.max_factor)
+	var known := 0
+	for f in range(1, top_f + 1):
+		var st: Dictionary = data.stats.get("mul:%d:%d" % [t, f], {})
+		if int(st.get("streak", 0)) >= 2:
+			known += 1
+	var frac := float(known) / top_f
+	if frac >= 1.0:
+		return 3
+	if frac >= 0.66:
+		return 2
+	if frac >= 0.33:
+		return 1
+	return 0
+
+
+## Grows the multiplication level when every table she has is at 3 stars.
+## Returns a message to celebrate, or "".
+func maybe_level_up() -> String:
+	if not data.settings.auto_level:
+		return ""
+	for t in data.settings.tables:
+		if table_stars(t) < 3:
+			return ""
+	if int(data.settings.max_factor) < 10:
+		data.settings.max_factor = 10
+		return "Bigger rows unlocked! Now up to 10 in a row."
+	for t in TABLE_ORDER:
+		if not data.settings.tables.has(t):
+			data.settings.tables.append(t)
+			return "New times table: ×%d!" % t
+	return ""
+
+
+# ---------------------------------------------------------------- speech
+
+## Warm, natural voices, best first. Premium/Enhanced versions win when installed.
+const NICE_VOICES := ["Ava", "Zoe", "Nicky", "Allison", "Samantha", "Susan", "Joelle", "Karen",
+	"Catherine", "Moira", "Martha", "Serena", "Kate", "Tessa", "Evan", "Nathan", "Daniel", "Tom"]
+## Novelty and robotic voices that come with Macs and iPads.
+const SILLY_VOICES := ["Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos",
+	"Wobble", "Deranged", "Fred", "Good News", "Jester", "Hysterical", "Junior", "Organ",
+	"Superstar", "Princess", "Ralph", "Trinoids", "Whisper", "Zarvox", "Grandma", "Grandpa",
+	"Rocko", "Eddy", "Flo", "Reed", "Sandy", "Shelley", "Kathy"]
+
+
+## English voices worth using, best first: [{id, name}].
+func voice_choices() -> Array:
+	var out: Array = []
+	for v in DisplayServer.tts_get_voices():
+		var lang := String(v.get("language", "")).replace("_", "-")
+		var vname := String(v.get("name", ""))
+		if not lang.begins_with("en"):
+			continue
+		var silly := false
+		for s in SILLY_VOICES:
+			if vname.begins_with(s) or String(v.id).contains("." + s):
+				silly = true
+		if silly:
+			continue
+		var score := 50.0
+		for i in NICE_VOICES.size():
+			if vname.begins_with(NICE_VOICES[i]):
+				score = i
+				break
+		if "Premium" in vname:
+			score -= 30
+		elif "Enhanced" in vname:
+			score -= 20
+		if lang != "en-US":
+			score += 6
+		out.append({"id": String(v.id), "name": vname, "score": score})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score < b.score)
+	return out
+
+
+func set_voice(id: String) -> void:
+	data.settings.voice_id = id
+	_voice_id = id
+
+
+func current_voice_name() -> String:
+	_pick_voice()
+	for v in voice_choices():
+		if v.id == _voice_id:
+			return v.name
+	return "Default"
+
+
+func _pick_voice() -> void:
+	if _voice_id != "":
+		return
+	var choices := voice_choices()
+	if choices.is_empty():
+		return  # web voices load late; try again next time
+	var saved: String = data.settings.get("voice_id", "")
+	for v in choices:
+		if v.id == saved:
+			_voice_id = saved
+			return
+	_voice_id = choices[0].id
+
+
+func say(text: String) -> void:
+	if not data.settings.voice or test_mode:
+		return
+	_pick_voice()
+	if _voice_id == "":
+		return
+	DisplayServer.tts_stop()
+	# A touch higher and slower than normal sounds friendlier for kids.
+	DisplayServer.tts_speak(text, _voice_id, 80, 1.08, 0.9)
+
+
+# ---------------------------------------------------------------- sound
+
+func play(name: String, pitch := 1.0) -> void:
+	if not data.settings.sound or not _sounds.has(name):
+		return
+	for p in _players:
+		if not p.playing:
+			p.stream = _sounds[name]
+			p.pitch_scale = pitch
+			p.play()
+			return
+
+
+func _build_sounds() -> void:
+	_sounds.pop = _synth([[520.0, 0.07, 980.0]], 0.5)
+	_sounds.tap = _synth([[700.0, 0.05]], 0.35)
+	_sounds.plant = _synth([[392.0, 0.06], [784.0, 0.12]], 0.5)
+	_sounds.correct = _synth([[523.3, 0.09], [659.3, 0.09], [784.0, 0.09], [1046.5, 0.28]], 0.5)
+	_sounds.again = _synth([[392.0, 0.12], [330.0, 0.2]], 0.35)
+	_sounds.tick = _synth([[880.0, 0.12]], 0.45)
+	_sounds.unlock = _synth([[523.3, 0.1], [659.3, 0.1], [784.0, 0.1], [659.3, 0.1],
+		[784.0, 0.1], [1046.5, 0.4]], 0.5)
+	_sounds.remove = _synth([[600.0, 0.1, 250.0]], 0.4)
+	_sounds.water = _noise(0.25)
+
+
+## notes: [[freq, seconds, optional end_freq], ...] played one after another.
+func _synth(notes: Array, vol: float) -> AudioStreamWAV:
+	var rate := 22050
+	var bytes := PackedByteArray()
+	for n in notes:
+		var f0: float = n[0]
+		var dur: float = n[1]
+		var f1: float = n[2] if n.size() > 2 else f0
+		var count := int(dur * rate)
+		var phase := 0.0
+		for i in count:
+			var t := float(i) / rate
+			var k := float(i) / count
+			var f := lerpf(f0, f1, k)
+			phase += TAU * f / rate
+			var env := minf(1.0, t * 200.0) * exp(-k * 3.0)
+			var s := (sin(phase) + 0.25 * sin(phase * 2.0) + 0.1 * sin(phase * 3.0)) * env * vol
+			var v := int(clampf(s, -1.0, 1.0) * 32000.0)
+			bytes.append(v & 0xff)
+			bytes.append((v >> 8) & 0xff)
+	return _wav(bytes, rate)
+
+
+func _noise(dur: float) -> AudioStreamWAV:
+	var rate := 22050
+	var bytes := PackedByteArray()
+	var count := int(dur * rate)
+	var last := 0.0
+	for i in count:
+		var k := float(i) / count
+		last = lerpf(last, _rng.randf_range(-1.0, 1.0), 0.25)  # soft, splashy
+		var v := int(last * 9000.0 * sin(PI * k))
+		bytes.append(v & 0xff)
+		bytes.append((v >> 8) & 0xff)
+	return _wav(bytes, rate)
+
+
+func _wav(bytes: PackedByteArray, rate: int) -> AudioStreamWAV:
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.stereo = false
+	w.data = bytes
+	return w
+
+
+# ---------------------------------------------------------------- UI helpers
+
+func _build_theme() -> void:
+	theme = Theme.new()
+	var fv := FontVariation.new()
+	fv.base_font = ThemeDB.fallback_font
+	fv.variation_embolden = 0.9
+	theme.default_font = fv
+	theme.default_font_size = 30
+
+
+func rand() -> RandomNumberGenerator:
+	return _rng
+
+
+func style(col: Color, radius := 28, border := 0, border_col := Color.WHITE) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = col
+	s.set_corner_radius_all(radius)
+	s.corner_detail = 12
+	s.anti_aliasing = true
+	if border > 0:
+		s.set_border_width_all(border)
+		s.border_color = border_col
+	s.shadow_color = Color(0, 0, 0, 0.18)
+	s.shadow_size = 6
+	s.shadow_offset = Vector2(0, 5)
+	s.content_margin_left = 18
+	s.content_margin_right = 18
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
+	return s
+
+
+## A big, friendly, rounded button.
+func button(text: String, col: Color, font_size := 34, min_size := Vector2(0, 0)) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = min_size
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.7))
+	b.add_theme_color_override("font_outline_color", col.darkened(0.45))
+	b.add_theme_constant_override("outline_size", 8)
+	b.add_theme_stylebox_override("normal", style(col, 28, 4, Color(1, 1, 1, 0.85)))
+	b.add_theme_stylebox_override("hover", style(col.lightened(0.12), 28, 4, Color.WHITE))
+	var pressed := style(col.darkened(0.12), 28, 4, Color.WHITE)
+	pressed.shadow_offset = Vector2(0, 1)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("disabled", style(col.lerp(Color(0.75, 0.75, 0.75), 0.7), 28, 4,
+		Color(1, 1, 1, 0.5)))
+	return b
+
+
+func label(text: String, size := 34, col := Color.WHITE, outline := Color(0.18, 0.3, 0.45)) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", outline)
+	l.add_theme_constant_override("outline_size", maxi(4, size / 5))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+
+## Squash-and-stretch "boing" on any control or node2d.
+func boing(node: CanvasItem, amount := 0.2) -> void:
+	if node is Control:
+		node.pivot_offset = node.size / 2.0
+	var tw := node.create_tween()
+	tw.tween_property(node, "scale", Vector2(1.0 + amount, 1.0 - amount * 0.6), 0.08)
+	tw.tween_property(node, "scale", Vector2(1.0 - amount * 0.4, 1.0 + amount * 0.3), 0.08)
+	tw.tween_property(node, "scale", Vector2.ONE, 0.12)
+
+
+func wobble(node: Control) -> void:
+	var x := node.position.x
+	var tw := node.create_tween()
+	for i in 3:
+		tw.tween_property(node, "position:x", x + 10, 0.05)
+		tw.tween_property(node, "position:x", x - 10, 0.05)
+	tw.tween_property(node, "position:x", x, 0.05)
+
+
+## Anchors `c` with a layout preset, then puts it at `offset` (relative to that anchor)
+## with the given size. Use size.x = 0 with a *_WIDE preset to stretch across.
+func place(c: Control, preset: Control.LayoutPreset, offset: Vector2, sz: Vector2) -> void:
+	c.set_anchors_preset(preset)
+	c.offset_left = offset.x
+	c.offset_top = offset.y
+	c.offset_right = offset.x + sz.x
+	c.offset_bottom = offset.y + sz.y
