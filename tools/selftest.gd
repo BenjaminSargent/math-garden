@@ -208,6 +208,29 @@ func _tour() -> void:
 		await _wait(6.0)
 		await _shot(spec[1] + "_counted")
 
+	# Big adding and taking away: blocks, then lined up, then the steps.
+	for spec in [["add:47:38", "add"], ["sub:52:27", "sub"]]:
+		main.show_practice("add")
+		var cs: Control = main.current
+		cs.problems[0] = Game.problem_from_key(spec[0])
+		cs._show_current()
+		_expect(Game.is_column(cs.problems[0]), "column problem: " + spec[0])
+		_expect(cs._help.text == "Line them up", "first hint lines them up")
+		await _wait(1.2)
+		await _shot("11b_col_%s_blocks" % spec[1])
+		cs._help.emit_signal("pressed")
+		_expect(cs._visual.col_stage == 1 and cs._help.text == "Show the steps", "lined up")
+		await _wait(0.5)
+		await _shot("11c_col_%s_lined" % spec[1])
+		cs._help.emit_signal("pressed")
+		await _wait(4.6)
+		await _shot("11d_col_%s_step" % spec[1])
+		await _wait(9.0)
+		await _shot("11e_col_%s_done" % spec[1])
+		var last: Dictionary = cs._visual._states[-1]
+		var shown := int(str(last.w_tens) + str(last.w_ones))
+		_expect(shown == cs.problems[0].answer, "steps reach the answer for " + spec[0])
+
 	# Play a whole round: one wrong answer, then all correct. Biscuit reaches level 2.
 	Game.data.unlocked = Game.STARTER_ITEMS.duplicate()
 	Game.data.solved = 8
@@ -216,6 +239,9 @@ func _tour() -> void:
 	var ps: Control = main.current
 	await _wait(0.5)
 	var seeds_before := int(Game.data.seeds)
+	var seeds_due := Game.ROUND_BONUS_SEEDS
+	for q: Dictionary in ps.problems:
+		seeds_due += Game.seeds_for(q)
 	for i in Game.PROBLEMS_PER_ROUND:
 		var p: Dictionary = ps.problems[ps.index]
 		if i == 0:
@@ -231,8 +257,11 @@ func _tour() -> void:
 		await _wait(2.6)
 	await _wait(1.0)
 	_expect(int(Game.data.rounds) == 1, "round counted")
-	_expect(int(Game.data.seeds) == seeds_before + Game.PROBLEMS_PER_ROUND * Game.SEEDS_PER_PROBLEM + Game.ROUND_BONUS_SEEDS,
-		"seeds earned")
+	_expect(int(Game.data.seeds) == seeds_before + seeds_due, "seeds earned")
+	_expect(Game.seeds_for(Game.problem_from_key("mul:2:3")) == 1, "easy fact: 1 seed")
+	_expect(Game.seeds_for(Game.problem_from_key("mul:7:8")) == 5, "hard fact: 5 seeds")
+	_expect(Game.seeds_for(Game.problem_from_key("add:47:38")) == 5, "big add: 5 seeds")
+	_expect(Game.seeds_for(Game.problem_from_key("sub:9:4")) == 1, "small sub: 1 seed")
 	_expect(Game.data.missed.size() == 1, "missed problem remembered")
 	_expect(Game.data.unlocked.has("sunflower"), "sunflower unlocked")
 	_expect(Game.cat_level() == 2 and int(Game.data.cat.level) == 2, "Biscuit leveled up")
@@ -361,6 +390,25 @@ func _paint_by_number() -> void:
 	g._open_picker()
 	await _wait(0.5)
 	await _shot("23_pbn_picker")
+	g._close_overlay()
+	# Famous paintings: locked until the paint-by-number book is done, then in order.
+	_expect(not Game.picture_unlocked("mondrian"), "paintings locked at first")
+	for id in Pictures.PAINT_ORDER:
+		for i in Pictures.regions(id).size():
+			_expect(Pictures.label_points(id)[i].x >= 0, "%s part %d has room" % [id, i])
+	for id in Pictures.PBN_ORDER:
+		if not Game.data.pictures_done.has(id):
+			Game.data.pictures_done.append(id)
+	_expect(Game.finish_picture("rocket") == "" and Game.picture_unlocked("mondrian"), "paintings unlock")
+	for id in Pictures.PAINT_ORDER:
+		Game.set_page(id)
+		main.show_garden()
+		await _wait(0.5)
+		await _shot("27_paint_" + id)
+	g = main.current
+	g._open_picker()
+	await _wait(0.5)
+	await _shot("28_paint_picker")
 	g._close_overlay()
 	main.show_report()
 	await _wait(0.6)

@@ -16,6 +16,20 @@ const ORDER := ["heart", "fish", "butterfly", "rainbow", "cat", "house", "snail"
 ## fills it, and every part has to be filled.
 const PBN_ORDER := ["strawberry", "ladybug", "balloon", "sailboat", "icecream",
 	"mushroomhouse", "owl", "turtle", "castle", "rocket"]
+## The famous paintings book (paint by number too, each in a picture frame), after
+## the paint-by-number book. All of these paintings are old enough to be free for anyone.
+const PAINT_ORDER := ["mondrian", "sunflowers", "waterlilies", "starrynight", "greatwave",
+	"pearlearring", "monalisa"]
+## Said when she finishes one: who painted it.
+const FACTS := {
+	"mondrian": "Piet Mondrian painted this in 1930, with straight lines and bright colors.",
+	"sunflowers": "Vincent van Gogh painted sunflowers again and again. He loved their bright yellow.",
+	"waterlilies": "Claude Monet painted the water lilies in the pond in his own garden.",
+	"starrynight": "Vincent van Gogh painted The Starry Night in 1889, with swirly stars and a bright moon.",
+	"greatwave": "Hokusai made The Great Wave in Japan almost 200 years ago. Can you see the mountain?",
+	"pearlearring": "Johannes Vermeer painted the Girl with a Pearl Earring more than 350 years ago.",
+	"monalisa": "Leonardo da Vinci painted the Mona Lisa more than 500 years ago. Look at her smile!",
+}
 ## How much of each numbered part must hold the right flowers.
 const PART_DONE_AT := 0.8
 ## The key for each paint-by-number picture: number n is KEYS[id][n - 1] =
@@ -31,6 +45,14 @@ const KEYS := {
 	"turtle": [["star", 7], ["daisy", 6], ["tulip", 4], ["rose", 11]],
 	"castle": [["star", 10], ["bell", 9], ["tulip", 11], ["heart", 0], ["sunflower", 4], ["daisy", 6]],
 	"rocket": [["rose", 2], ["daisy", 5], ["bell", 8], ["star", 4], ["tulip", 3], ["sunflower", 4]],
+	"mondrian": [["tulip", 11], ["rose", 2], ["daisy", 5], ["bell", 8], ["sunflower", 4]],
+	"sunflowers": [["tulip", 11], ["bell", 7], ["tulip", 3], ["star", 4], ["sunflower", 4], ["rose", 11]],
+	"waterlilies": [["tulip", 11], ["bell", 8], ["tulip", 10], ["daisy", 6], ["rose", 0], ["star", 5]],
+	"starrynight": [["tulip", 11], ["bell", 8], ["star", 7], ["sunflower", 4], ["daisy", 9], ["rose", 11]],
+	"greatwave": [["tulip", 11], ["daisy", 5], ["tulip", 9], ["bell", 8], ["star", 5], ["rose", 11]],
+	"pearlearring": [["tulip", 11], ["bell", 9], ["bell", 8], ["sunflower", 4], ["daisy", 5], ["tulip", 3],
+		["star", 5]],
+	"monalisa": [["tulip", 11], ["bell", 7], ["tulip", 6], ["rose", 11], ["daisy", 5], ["star", 9]],
 }
 const NAMES := {
 	"free": "Free Garden", "heart": "Heart", "fish": "Fish", "butterfly": "Butterfly",
@@ -39,6 +61,9 @@ const NAMES := {
 	"strawberry": "Strawberry", "ladybug": "Ladybug", "balloon": "Hot Air Balloon",
 	"sailboat": "Sailboat", "icecream": "Ice Cream", "mushroomhouse": "Mushroom House",
 	"owl": "Owl", "turtle": "Turtle", "castle": "Castle", "rocket": "Rocket",
+	"mondrian": "Mondrian's Colors", "sunflowers": "Sunflowers", "waterlilies": "Water Lilies",
+	"starrynight": "The Starry Night", "greatwave": "The Great Wave", "pearlearring": "The Pearl Earring",
+	"monalisa": "Mona Lisa",
 }
 
 
@@ -71,6 +96,8 @@ static func is_pbn(id: String) -> bool:
 
 ## The picture book a picture is in.
 static func book(id: String) -> Array:
+	if PAINT_ORDER.has(id):
+		return PAINT_ORDER
 	return PBN_ORDER if is_pbn(id) else ORDER
 
 
@@ -204,6 +231,8 @@ static func _build(id: String) -> Array:
 ## Paint-by-number parts. Each region gets a number "n" (its color comes from the key).
 ## Later regions sit on top of earlier ones.
 static func _build_pbn(id: String) -> Array:
+	if PAINT_ORDER.has(id):
+		return _build_painting(id)
 	match id:
 		"strawberry":
 			return [
@@ -321,6 +350,118 @@ static func _build_pbn(id: String) -> Array:
 				_n(_e(Vector2(500, 205), 90, 125, 0, Color.WHITE), 2),
 				_n(_r([Vector2(418, 135), Vector2(500, 8), Vector2(582, 135)], Color.WHITE), 1),
 				_n(_e(Vector2(500, 205), 46, 46, 0, Color.WHITE), 3),
+			]
+	return []
+
+
+## A picture frame (number 1) around a painting: four bars.
+static func _frame(x0: float, y0: float, x1: float, y1: float, th := 18.0) -> Array:
+	return [
+		_n(_r(_rect(x0, y0, x1, y0 + th), Color.WHITE), 1),
+		_n(_r(_rect(x0, y0 + th, x0 + th, y1 - th), Color.WHITE), 1),
+		_n(_r(_rect(x0, y1 - th, x1, y1), Color.WHITE), 1),
+		_n(_r(_rect(x1 - th, y0 + th, x1, y1 - th), Color.WHITE), 1),
+	]
+
+
+static func _box(x0: float, y0: float, x1: float, y1: float, n: int) -> Dictionary:
+	return _n(_r(_rect(x0, y0, x1, y1), Color.WHITE), n)
+
+
+static func _oval(x: float, y: float, rx: float, ry: float, n: int, rot := 0.0) -> Dictionary:
+	return _n(_e(Vector2(x, y), rx, ry, rot, Color.WHITE), n)
+
+
+static func _poly(pts: Array, n: int) -> Dictionary:
+	return _n(_r(pts, Color.WHITE), n)
+
+
+## Famous paintings, simplified into numbered parts.
+static func _build_painting(id: String) -> Array:
+	match id:
+		"mondrian":
+			# Black lines are left as gaps of lawn between the colored squares.
+			return _frame(310, 10, 690, 390) + [
+				_box(328, 28, 413, 113, 3), _box(328, 123, 413, 263, 3),
+				_box(423, 28, 672, 263, 2),
+				_box(328, 273, 413, 372, 4),
+				_box(423, 273, 593, 372, 3),
+				_box(603, 273, 672, 318, 3),
+				_box(603, 328, 672, 372, 5),
+			]
+		"sunflowers":
+			var out := _frame(240, 5, 760, 395) + [
+				_box(258, 23, 742, 377, 2),
+				_box(258, 300, 742, 377, 3),
+				_poly([Vector2(430, 377), Vector2(412, 300), Vector2(428, 238), Vector2(572, 238),
+					Vector2(588, 300), Vector2(570, 377)], 4),
+			]
+			for c in [Vector2(400, 112), Vector2(505, 78), Vector2(610, 116), Vector2(448, 196), Vector2(562, 196)]:
+				out.append(_oval(c.x, c.y, 48, 44, 5))
+			for c in [Vector2(400, 112), Vector2(505, 78), Vector2(610, 116), Vector2(448, 196), Vector2(562, 196)]:
+				out.append(_oval(c.x, c.y, 20, 19, 6))
+			return out
+		"waterlilies":
+			var out := _frame(70, 5, 930, 395) + [
+				_box(88, 23, 912, 377, 2),
+				_oval(150, 200, 30, 140, 3), _oval(855, 200, 30, 140, 3),
+			]
+			for pad in [[300, 110, 82, 30], [560, 92, 72, 26], [720, 232, 86, 30], [420, 252, 92, 30],
+					[245, 322, 78, 27], [650, 340, 82, 27]]:
+				out.append(_oval(pad[0], pad[1], pad[2], pad[3], 4))
+			for f in [[318, 102], [440, 244], [690, 334]]:
+				out.append(_oval(f[0], f[1], 26, 20, 5))
+			for f in [[580, 84], [745, 224], [262, 314]]:
+				out.append(_oval(f[0], f[1], 24, 19, 6))
+			return out
+		"starrynight":
+			return _frame(70, 5, 930, 395) + [
+				_box(88, 23, 912, 377, 2),
+				_oval(430, 135, 190, 40, 3, -0.12), _oval(650, 188, 130, 34, 3, 0.15),
+				_oval(130, 75, 27, 27, 4), _oval(320, 58, 26, 26, 4), _oval(565, 62, 26, 26, 4),
+				_oval(705, 100, 28, 28, 4), _oval(840, 82, 46, 46, 4),
+				_poly([Vector2(88, 377), Vector2(88, 290), Vector2(200, 300), Vector2(320, 272),
+					Vector2(450, 292), Vector2(600, 262), Vector2(750, 288), Vector2(912, 272),
+					Vector2(912, 377)], 5),
+				_poly([Vector2(160, 377), Vector2(182, 250), Vector2(205, 110), Vector2(224, 60),
+					Vector2(244, 140), Vector2(268, 250), Vector2(292, 377)], 6),
+			]
+		"greatwave":
+			return _frame(70, 5, 930, 395) + [
+				_box(88, 23, 912, 377, 2),
+				_poly([Vector2(560, 305), Vector2(650, 212), Vector2(740, 305)], 3),
+				_poly([Vector2(88, 377), Vector2(88, 240), Vector2(140, 150), Vector2(230, 88),
+					Vector2(330, 62), Vector2(410, 80), Vector2(452, 130), Vector2(420, 168),
+					Vector2(380, 142), Vector2(332, 152), Vector2(322, 202), Vector2(372, 262),
+					Vector2(470, 300), Vector2(600, 312), Vector2(720, 292), Vector2(820, 302),
+					Vector2(912, 282), Vector2(912, 377)], 4),
+				_oval(330, 72, 72, 22, 5, 0.1), _oval(432, 116, 36, 17, 5, 0.9),
+				_oval(205, 108, 52, 19, 5, -0.6), _oval(800, 296, 62, 15, 5),
+				_oval(560, 338, 92, 16, 6, -0.08),
+			]
+		"pearlearring":
+			return _frame(280, 5, 720, 395) + [
+				_box(298, 23, 702, 377, 2),
+				_poly([Vector2(530, 100), Vector2(600, 88), Vector2(625, 220), Vector2(592, 300),
+					Vector2(560, 200)], 4),
+				_oval(470, 108, 98, 76, 3, -0.2),
+				_oval(468, 200, 72, 88, 5, 0.1),
+				_poly([Vector2(320, 377), Vector2(355, 292), Vector2(430, 272), Vector2(520, 278),
+					Vector2(605, 322), Vector2(650, 377)], 6),
+				_oval(470, 288, 54, 17, 7),
+				_oval(528, 244, 18, 18, 7),
+			]
+		"monalisa":
+			return _frame(318, 3, 682, 397) + [
+				_box(336, 21, 664, 172, 2),
+				_box(336, 172, 664, 379, 3),
+				_oval(500, 140, 84, 102, 4),
+				_box(416, 140, 584, 292, 4),
+				_poly([Vector2(380, 379), Vector2(394, 290), Vector2(440, 232), Vector2(500, 222),
+					Vector2(560, 232), Vector2(606, 290), Vector2(620, 379)], 6),
+				_oval(500, 136, 50, 64, 5),
+				_box(482, 190, 518, 228, 5),
+				_oval(505, 346, 72, 25, 5),
 			]
 	return []
 

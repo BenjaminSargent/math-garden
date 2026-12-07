@@ -125,6 +125,8 @@ func _build() -> void:
 		Game.play("tap")
 		if _is_story() and not _story_help:
 			_show_story_picture()
+		elif _visual.is_column():
+			_help.text = _visual.help_next()
 		else:
 			_visual.start_count())
 	add_child(_help)
@@ -192,7 +194,7 @@ func _show_current() -> void:
 		_words.text = p.words
 		_visual.visible = true
 		_visual.offset_top = 206
-		_help.text = "Help me count"
+		_help.text = "Line them up" if Game.is_column(p) else "Help me count"
 		_story.visible = false
 	_seed_label.text = str(Game.data.seeds)
 	_help.disabled = false
@@ -212,6 +214,20 @@ func _show_current() -> void:
 	get_tree().create_timer(0.4).timeout.connect(func() -> void:
 		if is_inside_tree() and problems[index] == p:
 			Game.say(p.say))
+
+
+## "+3" floats up from the seed counter: harder problems grow more seeds.
+func _seed_pop(n: int) -> void:
+	var l := Game.label("+%d" % n, 30 + n * 4, Color("#fff4a3"), Color("#8a5a44"))
+	var box: Control = _seed_label.get_parent()
+	l.position = box.position + Vector2(10, box.size.y - 6)
+	l.size = Vector2(90, 50)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y + 40, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.6)
+	tw.tween_callback(l.queue_free)
 
 
 func _is_story() -> bool:
@@ -237,7 +253,7 @@ func _show_story_picture() -> void:
 	_visual.offset_top = 290
 	_visual.show_problem(problems[index])
 	_visual.visible = true
-	_help.text = "Help me count"
+	_help.text = "Line them up" if _visual.is_column() else "Help me count"
 	_cat.react("think", 1.5)
 	Game.say(Game.CAT_SHOW_ME)
 
@@ -252,9 +268,11 @@ func _on_answer(b: Button, value: int) -> void:
 		_results.append({"p": p, "ok": tries == 0})
 		if tries == 0:
 			first_try_count += 1
-		Game.data.seeds = int(Game.data.seeds) + Game.SEEDS_PER_PROBLEM
-		seeds_earned += Game.SEEDS_PER_PROBLEM
+		var gain := Game.seeds_for(p)
+		Game.data.seeds = int(Game.data.seeds) + gain
+		seeds_earned += gain
 		_seed_label.text = str(Game.data.seeds)
+		_seed_pop(gain)
 		Game.boing(_seed_label.get_parent(), 0.3)
 		Game.play("correct")
 		_question.text = "%s = %d" % [p.text, p.answer]
@@ -289,11 +307,21 @@ func _on_answer(b: Button, value: int) -> void:
 			get_tree().create_timer(1.5).timeout.connect(func() -> void:
 				if is_inside_tree() and not busy:
 					_show_story_picture()
-					_visual.start_count())
+					_auto_help())
 		elif not _visual.counting:
 			get_tree().create_timer(1.5).timeout.connect(func() -> void:
 				if is_inside_tree() and not busy:
-					_visual.start_count())
+					_auto_help())
+
+
+## After a wrong answer: count it together, or for a column problem line it up and
+## show the steps.
+func _auto_help() -> void:
+	if _visual.is_column():
+		_help.text = "Show the steps"
+		_visual.start_steps()
+	else:
+		_visual.start_count()
 
 
 func _on_count_done() -> void:

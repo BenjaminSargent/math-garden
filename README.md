@@ -19,6 +19,9 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
   right flower in the right color, and every part has to be 80% filled, so these take about
   twice as many flowers. If she plants the wrong flower on a number, Biscuit says which
   one it needs.
+- After that comes **Famous Paintings**, paint by number in a picture frame: Mondrian's
+  Colors, Sunflowers, Water Lilies, The Starry Night, The Great Wave, The Pearl Earring and
+  the Mona Lisa (all old enough to be public domain). Finishing one says who painted it.
 - Drag anything to move it. **Dig** gives the seed back, so rearranging is free.
   **Water** makes everything dance.
 - **Grow Seeds!** opens the practice menu:
@@ -34,8 +37,15 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
     gets them right.
 - At the end of a round she sees how many she got right on the first try (a star for each,
   a sprout for ones that took another go) and the ones to remember.
-- A round is 6 problems: 3 seeds each, plus 4 bonus seeds and a new flower or
-  decoration for finishing (16 to collect). A picture takes roughly 1-3 rounds of seeds.
+- A round is 6 problems, plus 4 bonus seeds and a new flower or decoration for finishing
+  (16 to collect). Harder problems grow more seeds (a "+3" floats up): 1 for easy ones like
+  2 × 3 or 4 + 3, up to 5 for ones like 7 × 8 or 47 + 38, and one more for a story
+  problem (`Game.seeds_for`). A picture takes a few rounds of seeds.
+- Big adding and taking away (past 20) show tens-and-ones blocks instead of bees or carrots.
+  The first hint, **Line them up**, writes the problem in columns (tens over tens, ones over
+  ones); **Show the steps** then works it out ones first, then tens, while the blocks move:
+  ones join up, 10 ones bundle into a ten (carry the 1), or a ten breaks into 10 ones
+  (borrow) and the bunny nibbles what's taken away. A wrong answer shows the steps.
 - A wrong answer never scolds: the button wobbles and the picture counts it out with her.
   Problems she missed come back more often later.
 - Problems are read aloud by a recorded voice built into the game ("Isabella", a British

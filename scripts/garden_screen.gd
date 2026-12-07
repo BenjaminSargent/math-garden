@@ -547,8 +547,12 @@ func _start_update_checks() -> void:
 
 func _open_picker(book := "") -> void:
 	if book == "":
-		book = "pbn" if Pictures.is_pbn(Game.data.page) \
-			or Game.data.pictures_done.has(Pictures.ORDER[-1]) else "color"
+		if Pictures.PAINT_ORDER.has(Game.data.page) or Game.picture_unlocked(Pictures.PAINT_ORDER[0]):
+			book = "paint"
+		elif Pictures.is_pbn(Game.data.page) or Game.data.pictures_done.has(Pictures.ORDER[-1]):
+			book = "pbn"
+		else:
+			book = "color"
 	_close_overlay()
 	_overlay = Control.new()
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -571,9 +575,10 @@ func _open_picker(book := "") -> void:
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 16)
 	box.add_child(tabs)
-	for b in [["color", "Coloring Book", Color("#9b5de5")], ["pbn", "Paint by Number", Color("#ff7a59")]]:
+	for b in [["color", "Coloring Book", Color("#9b5de5")], ["pbn", "Paint by Number", Color("#ff7a59")],
+			["paint", "Famous Paintings", Color("#d4a017")]]:
 		var on: bool = b[0] == book
-		var tb := Game.button(b[1], b[2] if on else Color("#c4c9cc"), 28, Vector2(270, 64))
+		var tb := Game.button(b[1], b[2] if on else Color("#c4c9cc"), 26, Vector2(270, 64))
 		tb.modulate = Color.WHITE if on else Color(1, 1, 1, 0.85)
 		var which: String = b[0]
 		tb.pressed.connect(func() -> void:
@@ -586,7 +591,9 @@ func _open_picker(book := "") -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	box.add_child(grid)
-	for id in (["free"] + Pictures.ORDER if book == "color" else Pictures.PBN_ORDER):
+	var ids: Array = {"color": ["free"] + Pictures.ORDER, "pbn": Pictures.PBN_ORDER,
+		"paint": Pictures.PAINT_ORDER}[book]
+	for id in ids:
 		grid.add_child(_picture_card(id))
 	var close := Game.button("Close", Color("#8fa3b3"), 28, Vector2(180, 60))
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -930,6 +937,8 @@ func _celebrate(page: String, next: String) -> void:
 		})
 	var nm: String = Pictures.NAMES[page]
 	var lines := [Game.line_picture_done(nm)]
+	if Pictures.FACTS.has(page):
+		lines.append(Pictures.FACTS[page])
 	if next != "":
 		lines.append(Game.line_picture_unlocked(Pictures.NAMES[next]))
 	lines.append(Game.CAT_PICTURE_DONE)
@@ -952,7 +961,13 @@ func _celebrate(page: String, next: String) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	card.add_child(box)
-	box.add_child(Game.label("You made a %s!" % nm, 50, Color("#ff7a59"), Color.WHITE))
+	box.add_child(Game.label(("You painted %s!" if Pictures.FACTS.has(page) else "You made a %s!") % nm,
+		50 if nm.length() < 14 else 40, Color("#ff7a59"), Color.WHITE))
+	if Pictures.FACTS.has(page):
+		var fact := Game.label(Pictures.FACTS[page], 24, Color("#2b4a6b"), Color.WHITE)
+		fact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		fact.custom_minimum_size = Vector2(560, 0)
+		box.add_child(fact)
 	if next != "":
 		box.add_child(Game.label("New picture unlocked:", 28, Color("#2b4a6b"), Color.WHITE))
 		var preview := Doodle.make(func(ci: Control, _tt: float) -> void:

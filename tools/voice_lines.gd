@@ -42,7 +42,7 @@ func _initialize() -> void:
 		add.call(G.line_unlocked_item(G.NICE_NAMES[id]))
 	for n in range(1, 13):
 		add.call(G.line_locked_table(n))
-	for id in Pictures.ORDER + Pictures.PBN_ORDER:
+	for id in Pictures.ORDER + Pictures.PBN_ORDER + Pictures.PAINT_ORDER:
 		var nm: String = Pictures.NAMES[id]
 		if Pictures.is_pbn(id):
 			add.call(G.line_pbn_start(nm))
@@ -51,7 +51,9 @@ func _initialize() -> void:
 		add.call(G.line_picture_done(nm))
 		add.call(G.line_picture_unlocked(nm))
 	# Paint by number: "Number 2 is yellow sunflowers!" is said in pieces.
-	for id in Pictures.PBN_ORDER:
+	for id in Pictures.PAINT_ORDER:
+		add.call(Pictures.FACTS[id])
+	for id in Pictures.PBN_ORDER + Pictures.PAINT_ORDER:
 		for n in range(1, Pictures.KEYS[id].size() + 1):
 			add_pieces.call(Pictures.line_number(id, n))
 			add_pieces.call(Pictures.line_wrong_number(id, n))
@@ -59,6 +61,19 @@ func _initialize() -> void:
 	for op in G.STORIES:
 		for i in G.STORIES[op].size():
 			add_pieces.call(G.story_line(op, i, 2, 3))
+	# Column steps for big adding and taking away.
+	add.call(G.COL_LINE_UP)
+	add.call(G.COL_MAKE_TEN)
+	for x in range(0, 10):
+		for y in range(0, 10):
+			add_pieces.call(G.line_col_ones_add(x, y, x + y))
+			add_pieces.call(G.line_col_tens_add(false, x, y, x + y))
+			add_pieces.call(G.line_col_tens_add(true, x, y, x + y + 1))
+			add_pieces.call(G.line_col_borrow(x, y))
+			add_pieces.call(G.line_col_ones_sub(x + 10, y, x + 10 - y))
+			add_pieces.call(G.line_col_tens_sub(x, y, x - y))
+		add_pieces.call(G.line_col_write(x))
+		add_pieces.call(G.line_col_write_carry(x))
 	for r in range(0, G.PROBLEMS_PER_ROUND + 1):
 		add.call(G.line_first_try(r, G.PROBLEMS_PER_ROUND))
 	for t in [G.SAMPLE_LINE, G.COUNT_TOGETHER, G.SO_WHAT, G.OUT_OF_SEEDS]:

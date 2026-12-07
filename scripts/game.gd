@@ -4,7 +4,9 @@ extends Node
 const SAVE_PATH := "user://math_garden_save.json"
 const PROBLEMS_PER_ROUND := 6
 const START_SEEDS := 15
-const SEEDS_PER_PROBLEM := 3
+## Seeds for a problem depend on how hard it is: 1 for the easiest up to 5 (see seeds_for).
+const SEEDS_MIN := 1
+const SEEDS_MAX := 5
 const ROUND_BONUS_SEEDS := 4
 ## Flower sizes she can pick: small, medium, big.
 const SIZES := [0.6, 0.9, 1.25]
@@ -259,6 +261,8 @@ func picture_unlocked(id: String) -> bool:
 		return true
 	var list := Pictures.book(id)
 	var i := list.find(id)
+	if i == 0 and list == Pictures.PAINT_ORDER:
+		return data.pictures_done.has(Pictures.PBN_ORDER[-1])  # the next level
 	return i == 0 or (i > 0 and data.pictures_done.has(list[i - 1]))
 
 
@@ -274,6 +278,8 @@ func finish_picture(id: String) -> String:
 		return list[i + 1]
 	if list == Pictures.ORDER:
 		return Pictures.PBN_ORDER[0]  # on to the paint-by-number book
+	if list == Pictures.PBN_ORDER:
+		return Pictures.PAINT_ORDER[0]  # and then famous paintings
 	return ""
 
 
@@ -476,7 +482,7 @@ func _make_add() -> Dictionary:
 
 func _make_sub() -> Dictionary:
 	var top: int = int(data.settings.get("sub_max", data.settings.add_max))
-	var a := _rng.randi_range(3, top)
+	var a := _rng.randi_range(3, mini(top, 99))
 	var b := _rng.randi_range(1, a - 1)
 	return problem_from_key("sub:%d:%d" % [a, b])
 
@@ -547,6 +553,52 @@ func _choices(p: Dictionary) -> Array:
 		n += 1
 	out.shuffle()
 	return out
+
+
+## Big adding and taking away (past 20) get the column hint: line the numbers up, then
+## work it out ones first, then tens, with tens-and-ones blocks.
+static func is_column(p: Dictionary) -> bool:
+	match p.get("op", ""):
+		"add": return int(p.a) + int(p.b) > 20 and maxi(int(p.a), int(p.b)) >= 10
+		"sub": return int(p.a) > 20
+	return false
+
+
+## Seeds a problem is worth: 1 (easy, like 2 × 3 or 4 + 3) up to 5 (like 7 × 8, 47 + 38
+## or a story problem with big numbers). Stories are worth one more.
+static func seeds_for(p: Dictionary) -> int:
+	var n := 1
+	match p.op:
+		"mul":
+			var ans: int = p.answer
+			n = 1 + int(ans > 12) + int(ans > 25) + int(ans > 40) + int(ans > 55)
+			if int(p.rows) in [1, 10] or int(p.cols) in [1, 10]:
+				n = mini(n, 2)  # ×1 and ×10 are quick
+			elif int(p.rows) in [2, 5] or int(p.cols) in [2, 5]:
+				n = mini(n, 3)  # so are ×2 and ×5
+		"add":
+			var a: int = p.a
+			var b: int = p.b
+			var crosses := a % 10 + b % 10 >= 10
+			if a + b <= 10:
+				n = 1
+			elif a + b <= 20:
+				n = 2 + int(crosses and a < 10 and b < 10)
+			else:
+				n = 3 + int(crosses) + int(a >= 10 and b >= 10)
+		"sub":
+			var a: int = p.a
+			var b: int = p.b
+			var borrows := a % 10 < b % 10
+			if a <= 10:
+				n = 1
+			elif a <= 20:
+				n = 2 + int(borrows)
+			else:
+				n = 3 + int(borrows) + int(b >= 10)
+	if p.has("story"):
+		n += 1
+	return clampi(n, SEEDS_MIN, SEEDS_MAX)
 
 
 ## Call once per problem with whether she got it on the first try.
@@ -777,6 +829,8 @@ const CAT_PLAN := "Plant flowers where the sparkles are!"
 const CAT_PICTURE_DONE := "We did it! High five!"
 const CAT_STORY_LOCKED := "Keep growing seeds to unlock story problems!"
 const CAT_SHOW_ME := "Here's a picture to help!"
+const COL_LINE_UP := "Let's line them up! Tens under tens, and ones under ones."
+const COL_MAKE_TEN := "That's 10 or more, so 10 ones make a new ten!"
 const CAT_MENU := ["What shall we grow today?", "Let's grow some seeds!", "Pick a game, and I'll help you!"]
 const CAT_TRY := ["Good try!", "That's okay!", "Oops! No worries."]
 const CAT_STREAK := {3: "You're on a roll!", 6: "Six in a row! You're a superstar!"}
@@ -809,6 +863,37 @@ static func line_first_try(right: int, n: int) -> String:
 	return "You got %d out of %d right on the first try!" % [right, n]
 
 
+# Column steps (said in pieces: numbers plus the words between them).
+static func line_col_ones_add(a: int, b: int, s: int) -> String:
+	return "Ones first. %d plus %d is %d." % [a, b, s]
+
+
+static func line_col_write_carry(d: int) -> String:
+	return "Write the %d, and carry the 1 to the tens." % d
+
+
+static func line_col_write(d: int) -> String:
+	return "Write the %d." % d
+
+
+static func line_col_tens_add(carry: bool, a: int, b: int, s: int) -> String:
+	if carry:
+		return "Now the tens. 1 plus %d plus %d is %d." % [a, b, s]
+	return "Now the tens. %d plus %d is %d." % [a, b, s]
+
+
+static func line_col_borrow(a: int, b: int) -> String:
+	return "Ones first. %d take away %d? %d is smaller, so we borrow a ten!" % [a, b, a]
+
+
+static func line_col_ones_sub(a: int, b: int, r: int) -> String:
+	return "Ones: %d take away %d is %d." % [a, b, r]
+
+
+static func line_col_tens_sub(a: int, b: int, r: int) -> String:
+	return "Now the tens. %d take away %d is %d." % [a, b, r]
+
+
 static func line_start_at(n: int) -> String:
 	return "Start at %d" % n
 
@@ -829,16 +914,23 @@ static func line_picture_start(name: String) -> String:
 	return "Let's make a %s! Color it in with flowers. Tap inside the dotted lines." % name
 
 
+## "the Heart", but "The Starry Night" and "Mondrian's Colors" as they are.
+static func the(name: String) -> String:
+	if name.begins_with("The ") or "'s " in name:
+		return name
+	return "the " + name
+
+
 static func line_picture_done(name: String) -> String:
-	return "You finished the %s! It looks beautiful!" % name
+	return "You finished %s! It looks beautiful!" % the(name)
 
 
 static func line_pbn_start(name: String) -> String:
-	return "Let's paint the %s by numbers! Tap a number in the key to pick its flower." % name
+	return "Let's paint %s by numbers! Tap a number in the key to pick its flower." % the(name)
 
 
 static func line_picture_unlocked(name: String) -> String:
-	return "You unlocked the %s picture!" % name
+	return "You unlocked %s picture!" % the(name)
 
 
 # ---------------------------------------------------------------- sound
