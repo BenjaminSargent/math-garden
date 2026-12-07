@@ -778,23 +778,84 @@ func rand() -> RandomNumberGenerator:
 	return _rng
 
 
-func style(col: Color, radius := 28, border := 0, border_col := Color.WHITE) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = col
-	s.set_corner_radius_all(radius)
-	s.corner_detail = 12
-	s.anti_aliasing = true
-	if border > 0:
-		s.set_border_width_all(border)
-		s.border_color = border_col
-	s.shadow_color = Color(0.35, 0.22, 0.1, 0.2)  # warm, soft shadows
-	s.shadow_size = 6
-	s.shadow_offset = Vector2(0, 5)
+## Screen units per pixel in the UI frames: the same chunky pixel size as the sprites.
+const UI_PIXEL := 2
+var _frames := {}
+
+
+## A pixel-art box: stepped rounded corners, a dark outline, an optional border band,
+## a highlight along the top, an optional darker "lip" along the bottom and a soft
+## shadow underneath. Sizes are in screen units, like StyleBoxFlat's.
+func style(col: Color, radius := 28, border := 0, border_col := Color.WHITE, shadow := 6,
+		lip := 0, lip_col := Color(0, 0, 0, 0)) -> StyleBoxTexture:
+	var key := "%s|%d|%d|%s|%d|%d|%s" % [col.to_html(), radius, border, border_col.to_html(), shadow, lip, lip_col.to_html()]
+	if not _frames.has(key):
+		_frames[key] = _pixel_frame(col, radius, border, border_col, shadow, lip, lip_col)
+	var tex: ImageTexture = _frames[key][0]
+	var m: Array = _frames[key][1]
+	var s := StyleBoxTexture.new()
+	s.texture = tex
+	s.texture_margin_left = m[0]
+	s.texture_margin_right = m[0]
+	s.texture_margin_top = m[0]
+	s.texture_margin_bottom = m[1]
+	s.expand_margin_bottom = m[2]
 	s.content_margin_left = 18
 	s.content_margin_right = 18
 	s.content_margin_top = 8
 	s.content_margin_bottom = 8
+	s.set_meta("bg_color", col)
 	return s
+
+
+func _pixel_frame(col: Color, radius: int, border: int, border_col: Color, shadow: int,
+		lip: int, lip_col: Color) -> Array:
+	var P := UI_PIXEL
+	var r := clampi(roundi(radius / (P * 1.6)), 1, 12)
+	var bw := maxi(1, roundi(border / float(P))) if border > 0 else 0
+	var lw := maxi(1, roundi(lip / float(P))) if lip > 0 else 0
+	var sh := maxi(1, roundi(shadow / (P * 2.0))) if shadow > 0 else 0
+	var m := maxi(r, bw + 2)
+	var w := 2 * m + 1
+	var hb := 2 * m + 1 + lw
+	var img := Image.create(w, hb + sh, false, Image.FORMAT_RGBA8)
+	var edge_src := border_col if border > 0 else col
+	var outline := Color(edge_src.darkened(0.42), maxf(edge_src.a, col.a))
+	var lipc := lip_col if lip_col.a > 0.0 else col.darkened(0.28)
+	var shade := Color(0.35, 0.22, 0.1, 0.22)
+	for y in hb + sh:
+		for x in w:
+			var d := _frame_depth(x, y, w, hb, r)
+			if d < 0.0:
+				if sh > 0 and _frame_depth(x, y - sh, w, hb, r) >= 0.0:
+					img.set_pixel(x, y, shade)
+				continue
+			var c := col
+			if d < 1.0:
+				c = outline
+			elif d < 1.0 + bw:
+				c = border_col
+			elif lw > 0 and _frame_depth(x, y + lw, w, hb, r) < 1.0 + bw:
+				c = lipc
+			elif d < 2.0 + bw and y < hb / 2:
+				c = Color(col.lightened(0.35), col.a)
+			img.set_pixel(x, y, c)
+	img.resize(w * P, (hb + sh) * P, Image.INTERPOLATE_NEAREST)
+	return [ImageTexture.create_from_image(img), [m * P, (m + lw + sh) * P, sh * P]]
+
+
+## How far pixel (x, y) is inside a w x h box with corner radius r (negative: outside).
+func _frame_depth(x: int, y: int, w: int, h: int, r: int) -> float:
+	if y < 0 or y >= h:
+		return -1.0
+	var px := x + 0.5
+	var py := y + 0.5
+	var qx := clampf(px, r, w - r)
+	var qy := clampf(py, r, h - r)
+	var corner := Vector2(px - qx, py - qy).length()
+	if corner > 0.0:
+		return r - corner
+	return minf(minf(px, w - px), minf(py, h - py))
 
 
 ## A big, friendly, rounded button.
@@ -817,18 +878,11 @@ func button(text: String, col: Color, font_size := 34, min_size := Vector2(0, 0)
 	return b
 
 
-## A soft, chunky pill with a darker "lip" underneath, like a cozy game button.
-func chunky(col: Color, pressed := false, radius := 30) -> StyleBoxFlat:
-	var s := style(col, radius)
-	s.border_color = col.darkened(0.28)
-	s.border_width_bottom = 3 if pressed else 8
-	s.border_width_top = 5 if pressed else 0  # pressed: the face sinks down
-	s.border_blend = false
-	s.shadow_size = 3 if pressed else 5
-	s.shadow_offset = Vector2(0, 2 if pressed else 4)
-	s.shadow_color = Color(0.3, 0.2, 0.1, 0.22)
-	s.content_margin_top = 6
-	s.content_margin_bottom = 8
+## A chunky pixel button with a darker "lip" underneath; pressed, the face sinks down.
+func chunky(col: Color, pressed := false, radius := 30) -> StyleBoxTexture:
+	var s := style(col, radius, 0, Color.WHITE, 2 if pressed else 4, 2 if pressed else 8)
+	s.content_margin_top = 10 if pressed else 6
+	s.content_margin_bottom = 4 if pressed else 8
 	return s
 
 

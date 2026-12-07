@@ -117,14 +117,14 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 	var at := func(x: float, y: float) -> Vector2: return feet + Vector2(x, y + head_dy) * s
 
 	if wear.get("feet", "") == "boots" and anim != "cheer":
-		Art.sprite(ci, "boots", feet + Vector2(0, 1 + feet_dy) * s, 0.68 * s, Art.pivot("boots"))
+		Art.sprite(ci, "boots", feet + Vector2(0, 1 + feet_dy) * s, 1.28 * s, Art.pivot("boots"))
 	match wear.get("neck", ""):
-		"scarf": Art.sprite(ci, "scarf", feet + Vector2(0, -82 + head_dy * 0.7) * s, 1.05 * s,
+		"scarf": Art.sprite(ci, "scarf", feet + Vector2(0, -82 + head_dy * 0.7) * s, 1.23 * s,
 			Art.pivot("scarf", Vector2(0.5, 0.2)), Color.WHITE, Color.WHITE, sin(t * 3.0) * 0.03)
-		"medal": Art.sprite(ci, "medal", feet + Vector2(0, -84 + head_dy * 0.7) * s, 0.72 * s,
+		"medal": Art.sprite(ci, "medal", feet + Vector2(0, -84 + head_dy * 0.7) * s, 1.34 * s,
 			Art.pivot("medal", Vector2(0.5, 0.0)))
 	if wear.get("face", "") == "glasses":
-		Art.sprite(ci, "glasses", at.call(0, -97), 0.95 * s, Art.pivot("glasses", Vector2(0.5, 0.5)))
+		Art.sprite(ci, "glasses", at.call(0, -97), 1.2 * s, Art.pivot("glasses", Vector2(0.5, 0.5)))
 	match wear.get("head", ""):
 		"hat": Art.sprite(ci, "hat", at.call(0, -131), 1.8 * s, Art.pivot("hat", Vector2(0.5, 0.85)),
 			Color.WHITE, Color.WHITE, sin(t * 2.0) * 0.02)

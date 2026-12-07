@@ -58,12 +58,14 @@ static func heart_pts(c: Vector2, size: float, rot := 0.0) -> PackedVector2Array
 
 ## Game units per sprite pixel at s = 1, so each thing keeps the size the game was built
 ## around (a flower about 90 tall, a tree about 140).
+## Lawn bits are drawn at about Biscuit's pixel size.
+const LAWN_K := {"tuft": 2.0, "clover": 1.14, "daisy_patch": 1.29, "pebbles": 2.08}
 const UNITS := {
 	"daisy": 1.45, "tulip": 1.4, "sunflower": 1.45, "rose": 1.4, "bell": 1.4, "star": 1.4,
-	"heart": 1.4, "rainbow": 1.45, "sprout": 0.8,
-	"bee": 0.7, "carrot": 0.85, "carrot_stub": 0.85, "bunny": 0.9, "butterfly": 0.75,
-	"mushroom": 1.0, "stone": 0.8, "ladybug": 0.65, "snail": 0.85, "pond": 1.75,
-	"bush": 1.1, "fence": 1.3, "tree": 2.2, "seed": 0.7,
+	"heart": 1.4, "rainbow": 1.45, "sprout": 1.6,
+	"bee": 0.88, "carrot": 1.04, "carrot_stub": 1.44, "bunny": 1.19, "butterfly": 0.99,
+	"mushroom": 1.27, "stone": 1.2, "ladybug": 1.0, "snail": 1.05, "pond": 1.75,
+	"bush": 1.1, "fence": 1.3, "tree": 1.43, "seed": 1.62,
 }
 
 static var _tex := {}
@@ -314,7 +316,7 @@ static func lawn(ci: CanvasItem, r: Rect2, _t: float) -> void:
 			var h := fmod(x * 12.9898 + y * 78.233, 1.0)
 			if h < 0.7:
 				var id: String = deco[int(h * 97.0) % deco.size()]
-				sprite(ci, id, Vector2(x + h * 50.0, y + fmod(h * 37.0, 20.0)), 0.55 + h * 0.2, pivot(id),
+				sprite(ci, id, Vector2(x + h * 50.0, y + fmod(h * 37.0, 20.0)), (0.55 + h * 0.2) * LAWN_K[id], pivot(id),
 					Color.WHITE, Color.WHITE, 0.0, Vector2.ONE, Rect2(), 0.9)
 			x += 150.0
 		y += 70.0

@@ -194,9 +194,7 @@ func _build() -> void:
 
 	# Toolbar.
 	var bar := Panel.new()
-	var bar_st := Game.style(Color("#fff7e6"), 30, 5, Color("#ecd1a6"))
-	bar_st.border_width_bottom = 10
-	bar_st.border_color = Color("#e2c08e")
+	var bar_st := Game.style(Color("#fff7e6"), 30, 5, Color("#ecd1a6"), 6, 6, Color("#e2c08e"))
 	bar.add_theme_stylebox_override("panel", bar_st)
 	Game.place(bar, Control.PRESET_BOTTOM_WIDE, Vector2(12, -TOOLBAR_H), Vector2(-24, TOOLBAR_H - 10))
 	bar.offset_right = -12
@@ -259,7 +257,7 @@ func _select_tool(id: String) -> void:
 	tool = id
 	for k in _tool_btns:
 		var b: Button = _tool_btns[k]
-		var col: Color = (b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+		var col: Color = b.get_theme_stylebox("normal").get_meta("bg_color")
 		var st := Game.style(col, 28, 6 if k == id else 3, Color("#ffd23f") if k == id else Color(1, 1, 1, 0.7))
 		b.add_theme_stylebox_override("normal", st)
 		b.modulate = Color.WHITE if k == id else Color(1, 1, 1, 0.8)
@@ -357,8 +355,7 @@ func _size_column() -> VBoxContainer:
 		b.custom_minimum_size = Vector2(58, 46 if sizes.size() <= 3 else 34)
 		b.focus_mode = Control.FOCUS_NONE
 		var st := Game.style(Color("#ffe9c7") if selected else Color.WHITE, 16,
-			4 if selected else 2, Color("#ffb627") if selected else Color("#e6c79c"))
-		st.shadow_size = 2
+			4 if selected else 2, Color("#ffb627") if selected else Color("#e6c79c"), 2)
 		for s in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(s, st)
 		var z: float = sizes[i]
@@ -404,8 +401,7 @@ func _modes_column(modes: Array) -> VBoxContainer:
 		b.custom_minimum_size = Vector2(52, 46)
 		b.focus_mode = Control.FOCUS_NONE
 		var st := Game.style(Color("#d9f5ec") if selected else Color.WHITE, 16,
-			4 if selected else 2, Color("#00b894") if selected else Color("#e6c79c"))
-		st.shadow_size = 2
+			4 if selected else 2, Color("#00b894") if selected else Color("#e6c79c"), 2)
 		for k in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(k, st)
 		var icon := Doodle.make(func(ci: Control, tt: float) -> void:
@@ -471,8 +467,7 @@ func _swatch(col: Color, i: int, which: String, tight := false) -> Button:
 	b.custom_minimum_size = Vector2(d, d)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.focus_mode = Control.FOCUS_NONE
-	var st := Game.style(col, int(d / 2), 5 if selected else 2, Color("#2b2d42") if selected else Color(1, 1, 1))
-	st.shadow_size = 2
+	var st := Game.style(col, int(d / 2), 5 if selected else 2, Color("#2b2d42") if selected else Color(1, 1, 1), 2)
 	st.content_margin_left = 0
 	st.content_margin_right = 0
 	for s in ["normal", "hover", "pressed"]:
@@ -691,8 +686,7 @@ func _open_wardrobe(greet := true) -> void:
 		var r := Rect2(Vector2(10, 4), Vector2(ci.size.x - 20, 26))
 		ci.draw_style_box(Game.style(Color("#f1e4d0"), 13), r)
 		if frac > 0.03:
-			var f := Game.style(Color("#ff8cc6"), 10)
-			f.shadow_size = 0
+			var f := Game.style(Color("#ff8cc6"), 10, 0, Color.WHITE, 0)
 			ci.draw_style_box(f, Rect2(r.position + Vector2(4, 4), Vector2((r.size.x - 8) * frac, 18)))
 		Art.icon(ci, "gold_star", r.end + Vector2(-2, -13), 34), Vector2(250, 34)))
 	var more := "Top level! Master gardener!" if nxt < 0 \
@@ -1187,7 +1181,7 @@ func _draw() -> void:
 		for i in _plan_pts.size():
 			var pulse := 0.5 + 0.5 * sin(t * 5.0 + i * 0.37)
 			var sp: Vector2 = _plan_pts[i]
-			Art.sprite(self, "sparkle", sp, 0.42 + 0.22 * pulse, Art.pivot("sparkle", Vector2(0.5, 0.5)),
+			Art.sprite(self, "sparkle", sp, 0.69 + 0.36 * pulse, Art.pivot("sparkle", Vector2(0.5, 0.5)),
 				Color.WHITE, Color.WHITE, 0.0, Vector2.ONE, Rect2(), fade)
 	# A friendly bee buzzing around.
 	var bp := Vector2(size.x * 0.5 + sin(t * 0.37) * size.x * 0.35, r.position.y + 20 + sin(t * 0.83) * 40)
@@ -1200,10 +1194,10 @@ func _draw() -> void:
 		col.a = minf(1.0, k * 1.5)
 		match p.kind:
 			"star":
-				Art.sprite(self, "sparkle", p.p, 0.2 + 0.35 * k, Art.pivot("sparkle", Vector2(0.5, 0.5)),
+				Art.sprite(self, "sparkle", p.p, 0.33 + 0.57 * k, Art.pivot("sparkle", Vector2(0.5, 0.5)),
 					Color.WHITE, Color.WHITE, 0.0, Vector2.ONE, Rect2(), col.a)
 			"drop":
-				Art.sprite(self, "drop", p.p, 0.28, Art.pivot("drop", Vector2(0.5, 0.5)),
+				Art.sprite(self, "drop", p.p, 0.63, Art.pivot("drop", Vector2(0.5, 0.5)),
 					Color.WHITE, Color.WHITE, 0.0, Vector2.ONE, Rect2(), col.a)
 			_:
 				Art.circle(self, p.p, 5 * k + 2, col)
@@ -1218,21 +1212,20 @@ func _draw_sign() -> void:
 	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var c := Vector2(size.x / 2 - 10, 46)
 	var w := maxf(tw + 50, 200.0)
+	# A pixel-art wooden sign: posts, a board with a lip, wood grain and nails.
+	c = c.round()
+	w = roundf(w / 2.0) * 2.0
 	for px in [c.x - w / 2 + 20, c.x + w / 2 - 32]:
-		draw_style_box(Game.style(Color("#8a5a44"), 5), Rect2(px, c.y + 20, 12, HORIZON - c.y - 6))
-		draw_rect(Rect2(px + 2, c.y + 22, 3, HORIZON - c.y - 12), Color(1, 1, 1, 0.12))
+		draw_style_box(Game.style(Color("#8a5a44"), 5, 0, Color.WHITE, 4), Rect2(px, c.y + 20, 12, HORIZON - c.y - 6))
+		draw_rect(Rect2(px + 4, c.y + 24, 2, HORIZON - c.y - 14), Color(1, 1, 1, 0.14))
 	var board := Rect2(c.x - w / 2, c.y - 28, w, 56)
-	var wood := Game.style(Color("#d39a5c"), 16, 0)
-	wood.border_width_bottom = 7
-	wood.border_color = Color("#9c6338")
-	draw_style_box(wood, board)
+	draw_style_box(Game.style(Color("#d39a5c"), 16, 0, Color.WHITE, 6, 7, Color("#9c6338")), board)
 	for k in 2:  # wood grain
 		var gy := board.position.y + 16 + k * 18
-		draw_line(Vector2(board.position.x + 18 + k * 30, gy), Vector2(board.end.x - 40 + k * 14, gy),
-			Color(0.55, 0.32, 0.15, 0.22), 2.5, true)
-	for nx in [board.position.x + 12, board.end.x - 12]:
-		Art.circle(self, Vector2(nx, board.position.y + 12), 3.5, Color("#8a5a44"))
-		Art.circle(self, Vector2(nx - 1, board.position.y + 11), 1.2, Color(1, 1, 1, 0.4))
+		draw_rect(Rect2(board.position.x + 18 + k * 30, gy, board.size.x - 58 - k * 16, 2), Color(0.55, 0.32, 0.15, 0.25))
+	for nx in [board.position.x + 10, board.end.x - 14]:
+		draw_rect(Rect2(nx, board.position.y + 10, 4, 4), Color("#6b4226"))
+		draw_rect(Rect2(nx, board.position.y + 10, 2, 2), Color(1, 1, 1, 0.45))
 	draw_string_outline(font, Vector2(c.x - tw / 2, c.y + 11), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 		6, Color("#6b4226"))
 	draw_string(font, Vector2(c.x - tw / 2, c.y + 11), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
@@ -1246,14 +1239,13 @@ func _draw_sign() -> void:
 	draw_style_box(Game.style(Color(1, 1, 1, 0.9), 13), bar)
 	if frac > 0.02:
 		var fill := Rect2(bar.position + Vector2(4, 4), Vector2((bar.size.x - 8) * frac, bar.size.y - 8))
-		var fs_box := Game.style(Color("#ffb627") if done else Color("#ff7aa2"), 9)
-		fs_box.shadow_size = 0
+		var fs_box := Game.style(Color("#ffb627") if done else Color("#ff7aa2"), 9, 0, Color.WHITE, 0)
 		draw_style_box(fs_box, fill)
 	var star_c := bar.end + Vector2(18, -13)
 	if done:
 		Art.icon(self, "gold_star", star_c, 38)
 	else:
-		Art.sprite(self, "gold_star", star_c, 38.0 / 49.0, Art.pivot("gold_star", Vector2(0.5, 0.5)),
+		Art.sprite(self, "gold_star", star_c, 38.0 / 26.0, Art.pivot("gold_star", Vector2(0.5, 0.5)),
 			Color.WHITE, Color.WHITE, 0.0, Vector2.ONE, Rect2(), 0.4)
 
 

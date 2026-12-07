@@ -104,7 +104,7 @@ func _table_button(n: int) -> Button:
 			return
 		for i in 3:
 			var c := Vector2(ci.size.x / 2 + (i - 1) * 26, 18)
-			Art.sprite(ci, "gold_star", c, 0.5, Art.pivot("gold_star", Vector2(0.5, 0.5)), Color.WHITE,
+			Art.sprite(ci, "gold_star", c, 0.94, Art.pivot("gold_star", Vector2(0.5, 0.5)), Color.WHITE,
 				Color.WHITE, 0.0, Vector2.ONE, Rect2(), 1.0 if i < stars else 0.35))
 	Game.place(deco, Control.PRESET_BOTTOM_WIDE, Vector2(0, -40), Vector2(0, 36))
 	b.add_child(deco)

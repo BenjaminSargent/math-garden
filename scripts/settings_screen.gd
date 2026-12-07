@@ -54,8 +54,7 @@ func _ready() -> void:
 	name_edit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	name_edit.add_theme_font_size_override("font_size", 28)
 	name_edit.add_theme_color_override("font_color", Color("#2b2d42"))
-	var field := Game.style(Color.WHITE, 12, 3, Color("#c9b79c"))
-	field.shadow_size = 0
+	var field := Game.style(Color.WHITE, 12, 3, Color("#c9b79c"), 0)
 	name_edit.add_theme_stylebox_override("normal", field)
 	name_edit.add_theme_stylebox_override("focus", Game.style(Color.WHITE, 12, 3, Color("#4c9aff")))
 	name_edit.text_changed.connect(func(s: String) -> void:
