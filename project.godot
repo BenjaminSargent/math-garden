@@ -27,6 +27,7 @@ pointing/emulate_mouse_from_touch=true
 
 [rendering]
 
+textures/canvas_textures/default_texture_filter=2
 textures/vram_compression/import_etc2_astc=true
 
 renderer/rendering_method="mobile"
@@ -34,3 +35,9 @@ renderer/rendering_method.web="gl_compatibility"
 anti_aliasing/quality/msaa_2d=2
 anti_aliasing/quality/msaa_2d.web=0
 environment/defaults/default_clear_color=Color(0.62, 0.84, 0.97, 1)
+
+[importer_defaults]
+
+texture={
+"mipmaps/generate": true
+}

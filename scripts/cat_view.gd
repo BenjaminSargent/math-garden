@@ -20,7 +20,6 @@ var _bubble_born := 0.0
 static func make(px_scale: float, tappable := false) -> CatView:
 	var c := CatView.new()
 	c.cat_scale = px_scale
-	c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # she is pixel art: keep it crisp
 	c.mouse_filter = Control.MOUSE_FILTER_STOP if tappable else Control.MOUSE_FILTER_IGNORE
 	return c
 

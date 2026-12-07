@@ -1,5 +1,6 @@
 class_name Art
-## All the garden art, drawn with shapes so it stays crisp on an iPad screen.
+## All the garden art: pixel-art sprites made with PixelLab (tools/import_art.gd brings
+## them in), plus a few soft shapes for shadows and sparkles.
 ## Every function draws onto `ci` (any CanvasItem, called from its _draw).
 ## `s` is a scale: 1.0 is a flower about 90 px tall.
 
@@ -53,302 +54,176 @@ static func heart_pts(c: Vector2, size: float, rot := 0.0) -> PackedVector2Array
 	return pts
 
 
+# ------------------------------------------------------------------ sprites
+
+## Game units per sprite pixel at s = 1, so each thing keeps the size the game was built
+## around (a flower about 90 tall, a tree about 140).
+const UNITS := {
+	"daisy": 1.45, "tulip": 1.4, "sunflower": 1.45, "rose": 1.4, "bell": 1.4, "star": 1.4,
+	"heart": 1.4, "rainbow": 1.45, "sprout": 0.8,
+	"bee": 0.7, "carrot": 0.85, "carrot_stub": 0.85, "bunny": 0.9, "butterfly": 0.75,
+	"mushroom": 1.0, "stone": 0.8, "ladybug": 0.65, "snail": 0.85, "pond": 1.75,
+	"bush": 1.1, "fence": 1.3, "tree": 2.2, "seed": 0.7,
+}
+
+static var _tex := {}
+
+
+static func tex(name: String) -> Texture2D:
+	if not _tex.has(name):
+		_tex[name] = load("res://assets/art/%s.png" % name)
+	return _tex[name]
+
+
+## The point of sprite `id`'s picture at `anchor` (0..1 across its content box): (0.5, 1)
+## is the bottom middle, (0.5, 0.5) the centre.
+static func pivot(id: String, anchor := Vector2(0.5, 1.0)) -> Vector2:
+	var r: Array = SpriteInfo.INFO[id].r
+	return Vector2(r[0], r[1]) + Vector2(r[2], r[3]) * anchor
+
+
+## Draws sprite `id` with its pixel `piv` at `at`, `k` units per pixel. Its white parts
+## take `tint` and a flower's centre takes `center`. `src` draws just part of the picture.
+static func sprite(ci: CanvasItem, id: String, at: Vector2, k: float, piv: Vector2,
+		tint := Color.WHITE, center := Color.WHITE, rot := 0.0, squash := Vector2.ONE,
+		src := Rect2(), alpha := 1.0) -> void:
+	if k < 0.004:
+		return
+	var inf: Dictionary = SpriteInfo.INFO[id]
+	var r := src
+	if not r.has_area():
+		r = Rect2(inf.r[0], inf.r[1], inf.r[2], inf.r[3])
+	ci.draw_set_transform(at, rot, Vector2(k, k) * squash)
+	var dst := Rect2(r.position - piv, r.size)
+	ci.draw_texture_rect_region(tex(id), dst, r, Color(1, 1, 1, alpha))
+	if inf.has("tint"):
+		ci.draw_texture_rect_region(tex(id + "_tint"), dst, r, Color(tint, alpha))
+	if inf.has("center"):
+		ci.draw_texture_rect_region(tex(id + "_center"), dst, r, Color(center, alpha))
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## A sprite `size` units across its longer side, centred on `c`.
+static func icon(ci: CanvasItem, id: String, c: Vector2, size: float, rot := 0.0, tint := Color.WHITE) -> void:
+	var r: Array = SpriteInfo.INFO[id].r
+	sprite(ci, id, c, size / maxf(r[2], r[3]), pivot(id, Vector2(0.5, 0.5)), tint, Color.WHITE, rot)
+
+
 # ------------------------------------------------------------------ flowers
 
 ## Draws a flower standing on `base` (where the stem meets the ground).
-## grow 0..1 animates it sprouting; sway is a small side-to-side angle.
+## grow 0..1 animates it sprouting; sway is a small side-to-side angle. A short `stem`
+## (coloring pictures pack flowers tight) shows just the flower's head.
 static func flower(ci: CanvasItem, kind: String, base: Vector2, s: float, petal: Color,
 		center: Color, grow := 1.0, sway := 0.0, stem := 1.0) -> void:
 	if grow <= 0.0 or s < 0.03:
 		return
 	var g := clampf(grow, 0.0, 1.0)
-	var h := 62.0 * s * stem * minf(1.0, g * 1.6)
-	var top := base + Vector2(0, -h).rotated(sway)
-	# Ground shadow.
 	ellipse(ci, base + Vector2(0, 2 * s), 16 * s, 5 * s, Color(0, 0, 0, 0.12))
-	if kind == "bell":
-		_bells(ci, base, s, petal, g, sway, stem)
+	if g < 0.3:  # a little sprout pushes up first
+		sprite(ci, "sprout", base + Vector2(0, 2 * s), s * UNITS.sprout * _pop(g / 0.3), pivot("sprout"))
 		return
-	# Stem and leaves.
-	line(ci, base, top, STEM, 5 * s)
-	var mid := base.lerp(top, 0.45)
-	ellipse(ci, mid + Vector2(10, 0).rotated(sway) * s, 12 * s, 6 * s, LEAF.darkened(0.12), -0.5 + sway)
-	ellipse(ci, mid + Vector2(9.5, -1).rotated(sway) * s, 10 * s, 4 * s, LEAF, -0.5 + sway)
-	ellipse(ci, mid + Vector2(-10, -6).rotated(sway) * s, 11 * s, 5.5 * s, LEAF.darkened(0.12), 0.5 + sway)
-	ellipse(ci, mid + Vector2(-9.5, -7).rotated(sway) * s, 9 * s, 3.6 * s, LEAF, 0.5 + sway)
-	var hs := s * clampf((g - 0.3) / 0.7, 0.0, 1.0)  # the head opens last
-	if hs <= 0.01:
-		circle(ci, top, 5 * s, LEAF.darkened(0.1))
+	var open := _pop((g - 0.3) / 0.7)
+	if stem < 1.0:
+		var top := base + Vector2(0, -62.0 * s * stem).rotated(sway)
+		flower_head(ci, kind, top, s * open, petal, center, sway)
 		return
-	ellipse(ci, top + Vector2(2, 6) * hs, 21 * hs, 15 * hs, Color(0.2, 0.3, 0.1, 0.13))
-	flower_head(ci, kind, top, hs, petal, center, sway)
+	sprite(ci, kind, base, s * UNITS[kind] * open, pivot(kind), petal, center, sway)
 
 
+## Just a flower's head, centred on `c`.
 static func flower_head(ci: CanvasItem, kind: String, c: Vector2, s: float, petal: Color,
 		center: Color, rot := 0.0) -> void:
 	if s < 0.03:
 		return
-	match kind:
-		"daisy":
-			for i in 10:
-				var a := rot + TAU * i / 10
-				ellipse(ci, c + Vector2(cos(a), sin(a)) * 16 * s, 15 * s, 6.5 * s, petal.darkened(0.08), a)
-			for i in 10:
-				var a := rot + TAU * (i + 0.5) / 10
-				ellipse(ci, c + Vector2(cos(a), sin(a)) * 14 * s, 13 * s, 5.5 * s, petal, a)
-			circle(ci, c, 10 * s, center)
-			circle(ci, c + Vector2(-3, -3) * s, 3.5 * s, center.lightened(0.35))
-		"tulip":
-			var pts := PackedVector2Array([
-				c + Vector2(-17, -16) * s, c + Vector2(-9, -6) * s, c + Vector2(0, -20) * s,
-				c + Vector2(9, -6) * s, c + Vector2(17, -16) * s, c + Vector2(17, 2) * s,
-				c + Vector2(10, 14) * s, c + Vector2(-10, 14) * s, c + Vector2(-17, 2) * s,
-			])
-			for i in pts.size():
-				pts[i] = c + (pts[i] - c).rotated(rot)
-			ci.draw_colored_polygon(pts, petal)
-			ellipse(ci, c + Vector2(0, 2).rotated(rot) * s, 8 * s, 12 * s, petal.darkened(0.12), rot)
-			ellipse(ci, c + Vector2(-8, -2).rotated(rot) * s, 3 * s, 7 * s, petal.lightened(0.3), rot)
-		"sunflower":
-			for i in 16:
-				var a := rot + TAU * i / 16
-				ellipse(ci, c + Vector2(cos(a), sin(a)) * 20 * s, 12 * s, 5.5 * s, petal.darkened(0.1), a)
-			for i in 16:
-				var a := rot + TAU * (i + 0.5) / 16
-				ellipse(ci, c + Vector2(cos(a), sin(a)) * 18 * s, 11 * s, 5 * s, petal, a)
-			circle(ci, c, 14 * s, center)
-			for i in 12:  # seeds
-				var a := TAU * i / 12.0 + i
-				circle(ci, c + Vector2(cos(a), sin(a)) * (4 + (i % 3) * 3) * s, 1.8 * s,
-					center.darkened(0.35))
-		"rose":
-			circle(ci, c, 19 * s, petal.darkened(0.15))
-			for i in 5:
-				var a := rot + TAU * i / 5
-				circle(ci, c + Vector2(cos(a), sin(a)) * 9 * s, 11 * s, petal)
-			circle(ci, c, 11 * s, petal.darkened(0.1))
-			ci.draw_arc(c, 8 * s, rot, rot + PI * 1.4, 16, petal.darkened(0.35), 2.5 * s, true)
-			ci.draw_arc(c, 4.5 * s, rot + PI, rot + PI * 2.4, 12, petal.darkened(0.35), 2.2 * s, true)
-		"star":
-			ci.draw_colored_polygon(star_pts(c, 24 * s, 11 * s, 5, -PI / 2 + rot), petal.darkened(0.12))
-			ci.draw_colored_polygon(star_pts(c, 19 * s, 9 * s, 5, -PI / 2 + rot), petal)
-			circle(ci, c, 7 * s, center)
-			circle(ci, c + Vector2(-2, -2) * s, 2.5 * s, center.lightened(0.4))
-		"heart":
-			for i in 4:
-				var a := rot + TAU * i / 4 + PI / 4
-				ci.draw_colored_polygon(heart_pts(c + Vector2(cos(a), sin(a)) * 12 * s, 12 * s,
-					a + PI / 2), petal if i % 2 == 0 else petal.darkened(0.1))
-			circle(ci, c, 7 * s, center)
-		"rainbow":
-			for i in 8:
-				var a := rot + TAU * i / 8
-				var col := Color.from_hsv(fmod(petal.h + i / 8.0, 1.0), 0.6, 1.0)
-				circle(ci, c + Vector2(cos(a), sin(a)) * 15 * s, 10 * s, col)
-			circle(ci, c, 10 * s, center)
-			circle(ci, c + Vector2(-3, -3) * s, 3.5 * s, Color(1, 1, 1, 0.6))
-		_:
-			circle(ci, c, 14 * s, petal)
-			circle(ci, c, 6 * s, center)
-
-
-static func _bells(ci: CanvasItem, base: Vector2, s: float, col: Color, g: float, sway: float,
-		stem := 1.0) -> void:
-	var h := 66.0 * s * stem * minf(1.0, g * 1.6)
-	var top := base + Vector2(10 * s, -h).rotated(sway)
-	var ctrl := base + Vector2(-8 * s, -h * 0.7).rotated(sway)
-	var prev := base
-	for i in range(1, 13):
-		var t := i / 12.0
-		var p := base.lerp(ctrl, t).lerp(ctrl.lerp(top, t), t)
-		line(ci, prev, p, STEM, 4 * s)
-		prev = p
-	ellipse(ci, base + Vector2(-9, -12) * s, 4 * s, 16 * s, LEAF, -0.3)
-	ellipse(ci, base + Vector2(9, -10) * s, 4 * s, 14 * s, LEAF, 0.4)
-	var hs := s * clampf((g - 0.3) / 0.7, 0.0, 1.0)
-	if hs <= 0.01:
-		return
-	for i in 3:
-		var t := 0.55 + i * 0.2
-		var p := base.lerp(ctrl, t).lerp(ctrl.lerp(top, t), t)
-		var bc := p + Vector2(6, 9) * hs
-		line(ci, p, bc + Vector2(0, -6) * hs, STEM, 2 * s)
-		var pts := PackedVector2Array([
-			bc + Vector2(-6, -7) * hs, bc + Vector2(6, -7) * hs, bc + Vector2(8, 4) * hs,
-			bc + Vector2(11, 9) * hs, bc + Vector2(4, 7) * hs, bc + Vector2(0, 10) * hs,
-			bc + Vector2(-4, 7) * hs, bc + Vector2(-11, 9) * hs, bc + Vector2(-8, 4) * hs,
-		])
-		ci.draw_colored_polygon(pts, col)
-		ellipse(ci, bc + Vector2(-3, -2) * hs, 2 * hs, 4 * hs, col.lightened(0.35))
+	var inf: Dictionary = SpriteInfo.INFO[kind]
+	var h: Array = inf.head
+	var src := Rect2(h[0], h[1], h[2], h[3])
+	sprite(ci, kind, c, s * UNITS[kind], src.get_center(), petal, center, rot, Vector2.ONE, src)
 
 
 # ------------------------------------------------------------------ critters & things
 
-static func bee(ci: CanvasItem, c: Vector2, s: float, body := Color("#ffd23f"), t := 0.0) -> void:
+static func bee(ci: CanvasItem, c: Vector2, s: float, _body := Color("#ffd23f"), t := 0.0) -> void:
 	if s < 0.03:
 		return
-	var flap := 0.75 + 0.25 * sin(t * 30.0)
-	ellipse(ci, c + Vector2(-5, -11) * s, 7 * s, 10 * s * flap, Color(1, 1, 1, 0.8), -0.4)
-	ellipse(ci, c + Vector2(5, -11) * s, 7 * s, 10 * s * flap, Color(1, 1, 1, 0.8), 0.4)
-	ellipse(ci, c, 14 * s, 10 * s, body)
-	# Stripes, clipped by hand to the body's shape.
-	for x in [-4.0, 4.0]:
-		var hh := 10.0 * sqrt(maxf(0.0, 1.0 - pow(x / 14.0, 2)))
-		line(ci, c + Vector2(x, -hh + 1.5) * s, c + Vector2(x, hh - 1.5) * s, Color("#2b2d42"), 3.5 * s)
-	circle(ci, c + Vector2(12, -1) * s, 6.5 * s, Color("#2b2d42"))
-	circle(ci, c + Vector2(13.5, -3) * s, 2 * s, Color.WHITE)
-	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-13, -2) * s, c + Vector2(-19, 0) * s,
-		c + Vector2(-13, 2) * s]), Color("#2b2d42"))
+	var buzz := Vector2(1.0, 1.0 + 0.04 * sin(t * 30.0))
+	sprite(ci, "bee", c, s * UNITS.bee, pivot("bee", Vector2(0.5, 0.5)), Color.WHITE, Color.WHITE,
+		sin(t * 3.0) * 0.08, buzz)
 
 
+## eaten 0 = whole carrot, 1 = just a nibbled stub.
 static func carrot(ci: CanvasItem, c: Vector2, s: float, eaten := 0.0) -> void:
-	# eaten 0 = whole carrot, 1 = just a nibbled stub.
 	if s < 0.03:
 		return
-	var ln := lerpf(30.0, 9.0, eaten)
-	var leaf_col := LEAF if eaten < 0.99 else LEAF.lerp(Color(0.7, 0.7, 0.6), 0.5)
-	for a in [-0.45, 0.0, 0.45]:
-		ellipse(ci, c + Vector2(sin(a) * 9, -12) * s, 3.5 * s, 10 * s, leaf_col, a)
-	var body := Color("#ff8c42") if eaten < 0.99 else Color("#ffb98a")
-	var pts := PackedVector2Array([c + Vector2(-9, -4) * s, c + Vector2(9, -4) * s,
-		c + Vector2(3, ln - 4) * s, c + Vector2(-3, ln - 4) * s])
-	if eaten > 0.0:
-		# Bite marks along the bottom edge.
-		pts = PackedVector2Array([c + Vector2(-9, -4) * s, c + Vector2(9, -4) * s,
-			c + Vector2(7, ln - 4) * s, c + Vector2(3, ln - 7) * s, c + Vector2(0, ln - 3) * s,
-			c + Vector2(-3, ln - 7) * s, c + Vector2(-7, ln - 4) * s])
-	ci.draw_colored_polygon(pts, body)
-	line(ci, c + Vector2(-5, 3) * s, c + Vector2(-1, 3) * s, body.darkened(0.2), 1.6 * s)
-	if eaten < 0.5:
-		line(ci, c + Vector2(1, 11) * s, c + Vector2(4, 11) * s, body.darkened(0.2), 1.6 * s)
+	if eaten >= 0.99:
+		sprite(ci, "carrot_stub", c, s * UNITS.carrot_stub, pivot("carrot_stub", Vector2(0.5, 0.5)))
+		return
+	var r: Array = SpriteInfo.INFO.carrot.r
+	var src := Rect2(r[0], r[1], r[2], r[3] * (1.0 - eaten * 0.55))
+	sprite(ci, "carrot", c, s * UNITS.carrot, pivot("carrot", Vector2(0.5, 0.5)), Color.WHITE,
+		Color.WHITE, 0.0, Vector2.ONE, src)
 
 
 static func bunny(ci: CanvasItem, c: Vector2, s: float, col := Color("#f4efe9"), hop := 0.0) -> void:
 	var p := c + Vector2(0, -absf(sin(hop * PI)) * 14 * s)
-	ellipse(ci, c + Vector2(0, 2 * s), 22 * s, 6 * s, Color(0, 0, 0, 0.12))
-	ellipse(ci, p + Vector2(-7, -36) * s, 5 * s, 15 * s, col, -0.2)
-	ellipse(ci, p + Vector2(7, -36) * s, 5 * s, 15 * s, col, 0.2)
-	ellipse(ci, p + Vector2(-7, -36) * s, 2.5 * s, 11 * s, Color("#ffb3c7"), -0.2)
-	ellipse(ci, p + Vector2(7, -36) * s, 2.5 * s, 11 * s, Color("#ffb3c7"), 0.2)
-	ellipse(ci, p + Vector2(0, -8) * s, 18 * s, 14 * s, col)
-	circle(ci, p + Vector2(-17, -6) * s, 6 * s, Color.WHITE)
-	circle(ci, p + Vector2(0, -22) * s, 13 * s, col)
-	circle(ci, p + Vector2(-5, -24) * s, 2.4 * s, Color("#2b2d42"))
-	circle(ci, p + Vector2(5, -24) * s, 2.4 * s, Color("#2b2d42"))
-	circle(ci, p + Vector2(0, -19) * s, 2.2 * s, Color("#ff7aa2"))
-	circle(ci, p + Vector2(-9, -18) * s, 3 * s, Color(1, 0.6, 0.7, 0.4))
-	circle(ci, p + Vector2(9, -18) * s, 3 * s, Color(1, 0.6, 0.7, 0.4))
+	ellipse(ci, c + Vector2(0, 2 * s), 20 * s, 5 * s, Color(0, 0, 0, 0.12))
+	sprite(ci, "bunny", p, s * UNITS.bunny, pivot("bunny"), col)
 
 
 static func butterfly(ci: CanvasItem, c: Vector2, s: float, col: Color, t := 0.0) -> void:
-	var p := c + Vector2(0, -40 * s + sin(t * 2.0) * 6 * s)
-	var flap := 0.35 + 0.65 * absf(sin(t * 6.0))
+	var p := c + Vector2(0, -34 * s + sin(t * 2.0) * 6 * s)
 	ellipse(ci, c, 8 * s, 3 * s, Color(0, 0, 0, 0.08))
-	for side in [-1.0, 1.0]:
-		ellipse(ci, p + Vector2(side * 10 * flap, -6) * s, 11 * s * flap, 12 * s, col, side * 0.3)
-		ellipse(ci, p + Vector2(side * 8 * flap, 8) * s, 8 * s * flap, 8 * s, col.darkened(0.15), -side * 0.3)
-		circle(ci, p + Vector2(side * 10 * flap, -7) * s, 3.5 * s * flap, Color(1, 1, 1, 0.7))
-	ellipse(ci, p, 3 * s, 12 * s, Color("#2b2d42"))
-	line(ci, p + Vector2(0, -10) * s, p + Vector2(-5, -18) * s, Color("#2b2d42"), 1.5 * s)
-	line(ci, p + Vector2(0, -10) * s, p + Vector2(5, -18) * s, Color("#2b2d42"), 1.5 * s)
+	var flap := 0.45 + 0.55 * absf(sin(t * 6.0))
+	sprite(ci, "butterfly", p, s * UNITS.butterfly, pivot("butterfly", Vector2(0.5, 0.5)), col,
+		Color.WHITE, 0.0, Vector2(flap, 1.0))
 
 
 static func mushroom(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
 	ellipse(ci, c + Vector2(0, 1) * s, 18 * s, 5 * s, Color(0, 0, 0, 0.12))
-	var stalk := PackedVector2Array([c + Vector2(-8, 0) * s, c + Vector2(8, 0) * s,
-		c + Vector2(6, -22) * s, c + Vector2(-6, -22) * s])
-	ci.draw_colored_polygon(stalk, Color("#fff4e0"))
-	var cap := PackedVector2Array()
-	for i in 17:
-		var a := PI + PI * i / 16.0
-		cap.append(c + Vector2(cos(a) * 24, -20 + sin(a) * 20) * s)
-	ci.draw_colored_polygon(cap, col)
-	for d in [Vector2(-10, -30), Vector2(6, -34), Vector2(14, -24), Vector2(-2, -24)]:
-		circle(ci, c + d * s, 3.5 * s, Color(1, 1, 1, 0.9))
+	sprite(ci, "mushroom", c, s * UNITS.mushroom, pivot("mushroom"), col)
 
 
 static func stone(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
-	var base := col.lerp(Color("#b8b2a7"), 0.65)
-	ellipse(ci, c + Vector2(0, -3) * s, 24 * s, 11 * s, base.darkened(0.2))
-	ellipse(ci, c + Vector2(0, -6) * s, 23 * s, 10 * s, base)
-	ellipse(ci, c + Vector2(-7, -9) * s, 7 * s, 3 * s, base.lightened(0.25))
+	sprite(ci, "stone", c + Vector2(0, 2) * s, s * UNITS.stone, pivot("stone"), col.lerp(Color("#d8d2c7"), 0.55))
 
 
 static func ladybug(ci: CanvasItem, c: Vector2, s: float, col: Color, t := 0.0) -> void:
-	var p := c + Vector2(sin(t * 0.8) * 4 * s, -8 * s)
 	ellipse(ci, c, 12 * s, 4 * s, Color(0, 0, 0, 0.1))
-	circle(ci, p + Vector2(0, -10) * s, 6 * s, Color("#2b2d42"))
-	circle(ci, p, 12 * s, col)
-	line(ci, p + Vector2(0, -11) * s, p + Vector2(0, 11) * s, Color("#2b2d42"), 1.8 * s)
-	for d in [Vector2(-6, -3), Vector2(6, -3), Vector2(-5, 5), Vector2(5, 5)]:
-		circle(ci, p + d * s, 2.5 * s, Color("#2b2d42"))
-	circle(ci, p + Vector2(-4, -7) * s, 2 * s, Color(1, 1, 1, 0.6))
+	sprite(ci, "ladybug", c + Vector2(sin(t * 0.8) * 4 * s, 0), s * UNITS.ladybug, pivot("ladybug"), col)
 
 
 static func pond(ci: CanvasItem, c: Vector2, s: float, t := 0.0) -> void:
-	ellipse(ci, c + Vector2(0, -12) * s, 52 * s, 20 * s, Color("#a59f92"))
-	ellipse(ci, c + Vector2(0, -13) * s, 46 * s, 16 * s, Color("#4fb3e8"))
-	ellipse(ci, c + Vector2(-12, -17) * s, 18 * s, 5 * s, Color(1, 1, 1, 0.35))
+	sprite(ci, "pond", c + Vector2(0, 4) * s, s * UNITS.pond, pivot("pond"))
 	var r := fmod(t * 0.6, 1.0)
-	ci.draw_colored_polygon(ellipse_pts(c + Vector2(14, -12) * s, 4 * s + r * 14 * s,
-		1.5 * s + r * 5 * s), Color(1, 1, 1, 0.3 * (1.0 - r)))
-	ellipse(ci, c + Vector2(22, -10) * s, 9 * s, 4 * s, LEAF)
-	circle(ci, c + Vector2(24, -13) * s, 3.5 * s, Color("#ff9ec4"))
+	ci.draw_colored_polygon(ellipse_pts(c + Vector2(-14, -20) * s, 4 * s + r * 12 * s,
+		1.5 * s + r * 4 * s), Color(1, 1, 1, 0.35 * (1.0 - r)))
 
 
 static func bush(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
 	ellipse(ci, c + Vector2(0, 1) * s, 30 * s, 7 * s, Color(0, 0, 0, 0.12))
-	for d in [Vector2(-16, -16), Vector2(16, -16), Vector2(0, -28), Vector2(0, -14)]:
-		circle(ci, c + d * s, 17 * s, Color("#3f9b45"))
-	circle(ci, c + Vector2(-6, -30) * s, 8 * s, Color("#59b84f"))
-	for d in [Vector2(-14, -18), Vector2(10, -26), Vector2(18, -12), Vector2(-2, -10), Vector2(2, -34)]:
-		circle(ci, c + d * s, 4 * s, col)
-		circle(ci, c + d * s + Vector2(-1, -1) * s, 1.3 * s, Color(1, 1, 1, 0.7))
+	sprite(ci, "bush", c + Vector2(0, 2) * s, s * UNITS.bush, pivot("bush"), col)
 
 
 static func fence(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
-	var wood := col.lerp(Color.WHITE, 0.25)
 	ellipse(ci, c + Vector2(0, 1) * s, 40 * s, 5 * s, Color(0, 0, 0, 0.1))
-	ci.draw_rect(Rect2(c + Vector2(-40, -34) * s, Vector2(80, 7) * s), wood.darkened(0.15))
-	ci.draw_rect(Rect2(c + Vector2(-40, -16) * s, Vector2(80, 7) * s), wood.darkened(0.15))
-	for x in [-32.0, -11.0, 10.0, 31.0]:
-		var pts := PackedVector2Array([c + Vector2(x - 7, 0) * s, c + Vector2(x + 7, 0) * s,
-			c + Vector2(x + 7, -42) * s, c + Vector2(x, -50) * s, c + Vector2(x - 7, -42) * s])
-		ci.draw_colored_polygon(pts, wood)
+	sprite(ci, "fence", c + Vector2(0, 2) * s, s * UNITS.fence, pivot("fence"), col.lerp(Color.WHITE, 0.3))
 
 
 static func snail(ci: CanvasItem, c: Vector2, s: float, col: Color, t := 0.0) -> void:
-	var p := c + Vector2(sin(t * 0.5) * 3 * s, 0)
-	ellipse(ci, p + Vector2(0, 1) * s, 20 * s, 4 * s, Color(0, 0, 0, 0.1))
-	ellipse(ci, p + Vector2(2, -4) * s, 20 * s, 5 * s, Color("#c9e4a6"))
-	line(ci, p + Vector2(16, -6) * s, p + Vector2(20, -20) * s, Color("#c9e4a6"), 3 * s)
-	circle(ci, p + Vector2(20, -21) * s, 2.5 * s, Color("#2b2d42"))
-	circle(ci, p + Vector2(-2, -18) * s, 14 * s, col)
-	ci.draw_arc(p + Vector2(-2, -18) * s, 8 * s, 0, PI * 1.6, 16, col.darkened(0.3), 3 * s, true)
-	ci.draw_arc(p + Vector2(-2, -18) * s, 3.5 * s, PI, PI * 2.6, 10, col.darkened(0.3), 2.5 * s, true)
+	ellipse(ci, c + Vector2(0, 1) * s, 20 * s, 4 * s, Color(0, 0, 0, 0.1))
+	sprite(ci, "snail", c + Vector2(sin(t * 0.5) * 3 * s, 2 * s), s * UNITS.snail, pivot("snail"), col)
 
 
 static func tree(ci: CanvasItem, c: Vector2, s: float, col: Color, sway := 0.0) -> void:
 	ellipse(ci, c + Vector2(0, 2) * s, 36 * s, 9 * s, Color(0, 0, 0, 0.14))
-	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 0) * s, c + Vector2(9, 0) * s,
-		c + Vector2(6, -60) * s, c + Vector2(-6, -60) * s]), Color("#8a5a44"))
-	var top := c + Vector2(sway * 30, -80) * s
-	for d in [Vector2(-24, 6), Vector2(24, 6), Vector2(0, -16), Vector2(-14, -8), Vector2(14, -8)]:
-		circle(ci, top + d * s, 26 * s, Color("#3f9b45"))
-	circle(ci, top + Vector2(-10, -18) * s, 12 * s, Color("#59b84f"))
-	for d in [Vector2(-22, 4), Vector2(12, -18), Vector2(24, 10), Vector2(-4, 14), Vector2(-8, -24)]:
-		circle(ci, top + d * s, 6 * s, col)
-		circle(ci, top + d * s + Vector2(-2, -2) * s, 2 * s, Color(1, 1, 1, 0.6))
+	sprite(ci, "tree", c + Vector2(0, 2) * s, s * UNITS.tree, pivot("tree"), col, Color.WHITE, sway * 0.35)
 
 
 static func seed_icon(ci: CanvasItem, c: Vector2, s: float) -> void:
-	ellipse(ci, c, 11 * s, 15 * s, Color("#c98b4a"), 0.35)
-	ellipse(ci, c + Vector2(-3, -4) * s, 3.5 * s, 6 * s, Color("#e8b77a"), 0.35)
-	line(ci, c + Vector2(2, -13) * s, c + Vector2(8, -22) * s, STEM, 3 * s)
-	ellipse(ci, c + Vector2(12, -22) * s, 7 * s, 3.5 * s, LEAF, -0.4)
+	sprite(ci, "seed", c, s * UNITS.seed, pivot("seed", Vector2(0.5, 0.5)), Color.WHITE, Color.WHITE, 0.35)
 
 
-## Draws any garden item by id (used by the garden and the unlock card).
 static func item(ci: CanvasItem, id: String, base: Vector2, s: float, col: Color, center: Color,
 		grow := 1.0, t := 0.0, sway := 0.0, stem := 1.0) -> void:
 	if Game.FLOWERS.has(id):
@@ -379,107 +254,68 @@ static func _pop(g: float) -> float:
 	return 1.0 - cos(g * PI * 2.5) * exp(-g * 5.0)
 
 
-## Sky, sun, clouds, hills with little round trees, and a soft mown lawn.
+# ------------------------------------------------------------------ scenery
+
+## Pixels of backdrop art per screen unit: the hills sit in a band about 100 tall.
+const BACKDROP_K := 1.0
+
+## Sky, the smiling sun, drifting clouds, rolling hills and the lawn. The hills' flat
+## meadow starts at `horizon`.
 static func backdrop(ci: CanvasItem, size: Vector2, t: float, horizon: float) -> void:
-	var top := Color("#86cff5")
-	var low := Color("#e3f6ff")
-	var bands := 16
-	for i in bands:
-		var y0 := (horizon + 10) * i / bands
-		ci.draw_rect(Rect2(0, y0, size.x, (horizon + 10) / bands + 1), top.lerp(low, float(i) / bands))
-	# Sun with a soft glow.
-	var sun := Vector2(size.x - 110, 88)
-	for k in 4:
-		circle(ci, sun, 92 - k * 12 + sin(t * 1.5) * 3, Color(1, 0.95, 0.6, 0.08 + k * 0.02))
-	for i in 10:
-		var a := t * 0.15 + TAU * i / 10
-		ellipse(ci, sun + Vector2(cos(a), sin(a)) * 64, 11, 5, Color("#ffe27a"), a)
-	circle(ci, sun, 47, Color("#ffcf3a"))
-	circle(ci, sun + Vector2(-2, -3), 43, Color("#ffde5c"))
-	circle(ci, sun + Vector2(-14, -16), 10, Color(1, 1, 1, 0.35))
-	circle(ci, sun + Vector2(-14, -4), 4.5, Color("#5a3d2b"))
-	circle(ci, sun + Vector2(14, -4), 4.5, Color("#5a3d2b"))
-	circle(ci, sun + Vector2(-24, 6), 6, Color(1, 0.55, 0.5, 0.45))
-	circle(ci, sun + Vector2(24, 6), 6, Color(1, 0.55, 0.5, 0.45))
-	ci.draw_arc(sun + Vector2(0, 5), 12, 0.35, PI - 0.35, 12, Color("#5a3d2b"), 4, true)
-	# Clouds drift slowly across.
+	var bd: Dictionary = SpriteInfo.INFO.backdrop
+	var k := BACKDROP_K
+	var top: float = horizon + 6.0 - bd.ground * k
+	# Sky in soft bands, like the hills art.
+	var bands: Array = bd.sky
+	ci.draw_rect(Rect2(0, 0, size.x, maxf(0.0, top) + 1), Color(bands[0][1]))
+	for i in bands.size():
+		var y0: float = top + bands[i][0] * k
+		var y1: float = top + (bands[i + 1][0] if i + 1 < bands.size() else bd.ground) * k
+		ci.draw_rect(Rect2(0, y0, size.x, y1 - y0 + 1), Color(bands[i][1]))
+	# The sun and clouds sit behind the hills.
+	sprite(ci, "sun", Vector2(size.x - 110, top + 58 + sin(t * 1.5) * 3), 1.6,
+		pivot("sun", Vector2(0.5, 0.5)), Color.WHITE, Color.WHITE, sin(t * 0.6) * 0.06)
 	for i in 3:
 		var x := fmod(t * (8 + i * 3) + i * 420.0, size.x + 300) - 150
-		cloud(ci, Vector2(x, 62 + i * 46), 0.75 + i * 0.2)
-	# Far hills with a row of round trees, then the near hill.
-	_hill(ci, size, horizon - 42, Color("#b6e3a0"), 0.0035, 34.0, 1.3)
-	for i in 14:
-		var x := fmod(i * 97.0 + 30.0, size.x + 40) - 20
-		var y := horizon - 42 + sin(x * 0.0035 + 1.3) * 34.0 + 4
-		_round_tree(ci, Vector2(x, y), 0.55 + 0.25 * fmod(i * 0.37, 1.0), i)
-	_hill(ci, size, horizon - 14, Color("#9fd884"), 0.005, 20.0, 4.0)
-	_hill(ci, size, horizon, Color("#8ccd6a"), 0.006, 14.0, 0.0)
-	lawn(ci, Rect2(0, horizon + 6, size.x, size.y - horizon - 6), t)
+		sprite(ci, "cloud", Vector2(x, top + 30 + i * 22), 1.3 + i * 0.3, pivot("cloud", Vector2(0.5, 0.5)))
+	# Hills: the art, then a mirrored copy, so the join never shows.
+	var w: float = bd.w * k
+	var hh: float = bd.h * k
+	var x0 := 0.0
+	var flip := false
+	while x0 < size.x:
+		if flip:
+			ci.draw_set_transform(Vector2(x0 + w, top), 0.0, Vector2(-1, 1))
+			ci.draw_texture_rect(tex("backdrop"), Rect2(0, 0, w, hh), false)
+			ci.draw_set_transform(Vector2.ZERO)
+		else:
+			ci.draw_texture_rect(tex("backdrop"), Rect2(x0, top, w, hh), false)
+		x0 += w
+		flip = not flip
+	lawn(ci, Rect2(0, top + hh, size.x, size.y - top - hh), t)
 
 
-## Soft mowing stripes, little grass marks and clover dotted over the lawn.
-static func lawn(ci: CanvasItem, r: Rect2, t: float) -> void:
+## The meadow: soft mowing stripes with tufts of grass, clover and little daisies.
+static func lawn(ci: CanvasItem, r: Rect2, _t: float) -> void:
+	var grass := Color(SpriteInfo.INFO.backdrop.grass)
+	ci.draw_rect(r, grass)
 	var stripe := 64.0
 	var n := int(r.size.y / stripe) + 1
 	for i in n:
 		if i % 2 == 1:
 			ci.draw_rect(Rect2(r.position.x, r.position.y + i * stripe, r.size.x, stripe),
-				Color(1, 1, 0.85, 0.07))
-	var dark := Color("#6fb64f")
-	var light := Color("#a6df85")
+				Color(1, 1, 0.85, 0.06))
+	var deco := ["tuft", "tuft", "clover", "tuft", "daisy_patch", "pebbles", "tuft", "clover"]
 	var k := 0
-	var y := r.position.y + 18.0
-	while y < r.end.y:
-		var x := r.position.x + fmod(k * 53.0, 90.0)
-		while x < r.end.x:
+	var y := r.position.y + 30.0
+	while y < r.end.y + 20:
+		var x := r.position.x + fmod(k * 61.0, 120.0)
+		while x < r.end.x + 20:
 			var h := fmod(x * 12.9898 + y * 78.233, 1.0)
-			var p := Vector2(x + h * 40.0, y + fmod(h * 37.0, 18.0))
-			if h < 0.62:
-				# A soft little tuft of grass.
-				var tuft := Color(dark, 0.55)
-				ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, 0), p + Vector2(-5, -7),
-					p + Vector2(-2, -2), p + Vector2(0, -10), p + Vector2(2, -2), p + Vector2(5, -7),
-					p + Vector2(7, 0)]), tuft)
-			elif h < 0.8:
-				circle(ci, p, 3.2, light)
-				circle(ci, p + Vector2(3.5, 2), 2.6, light)
-			elif h < 0.86:
-				# A tiny white clover flower.
-				for j in 5:
-					var a := TAU * j / 5.0
-					circle(ci, p + Vector2(cos(a), sin(a)) * 3.2, 2.3, Color(1, 1, 1, 0.9))
-				circle(ci, p, 1.8, Color("#ffe27a"))
-			x += 86.0
-		y += 42.0
+			if h < 0.7:
+				var id: String = deco[int(h * 97.0) % deco.size()]
+				sprite(ci, id, Vector2(x + h * 50.0, y + fmod(h * 37.0, 20.0)), 0.55 + h * 0.2, pivot(id),
+					Color.WHITE, Color.WHITE, 0.0, Vector2.ONE, Rect2(), 0.9)
+			x += 150.0
+		y += 70.0
 		k += 1
-
-
-static func _round_tree(ci: CanvasItem, base: Vector2, s: float, i: int) -> void:
-	var greens := [Color("#6fbf5a"), Color("#5cae4e"), Color("#7fcb63")]
-	var g: Color = greens[i % 3]
-	ci.draw_rect(Rect2(base + Vector2(-3, -18) * s, Vector2(6, 18) * s), Color("#9a6b4f"))
-	circle(ci, base + Vector2(0, -36) * s, 22 * s, g.darkened(0.12))
-	circle(ci, base + Vector2(-2, -39) * s, 20 * s, g)
-	circle(ci, base + Vector2(-8, -46) * s, 7 * s, g.lightened(0.18))
-
-
-static func cloud(ci: CanvasItem, c: Vector2, s: float) -> void:
-	var shade := Color("#dcecf7")
-	for d in [Vector2(-34, 8), Vector2(-10, -6), Vector2(16, -12), Vector2(38, 6), Vector2(0, 10)]:
-		circle(ci, c + d * s + Vector2(0, 5) * s, 24 * s, shade)
-	for d in [Vector2(-34, 8), Vector2(-10, -6), Vector2(16, -12), Vector2(38, 6), Vector2(0, 10)]:
-		circle(ci, c + d * s, 23 * s, Color.WHITE)
-	ci.draw_rect(Rect2(c + Vector2(-34, 12) * s, Vector2(72, 18) * s), Color.WHITE)
-	ci.draw_rect(Rect2(c + Vector2(-50, 24) * s, Vector2(104, 8) * s), shade)
-
-
-static func _hill(ci: CanvasItem, size: Vector2, y: float, col: Color, freq: float, amp: float,
-		phase: float) -> void:
-	var pts := PackedVector2Array()
-	var steps := 40
-	for i in steps + 1:
-		var x := size.x * i / steps
-		pts.append(Vector2(x, y + sin(x * freq + phase) * amp))
-	pts.append(Vector2(size.x, size.y))
-	pts.append(Vector2(0, size.y))
-	ci.draw_colored_polygon(pts, col)

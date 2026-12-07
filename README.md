@@ -112,9 +112,20 @@ every screen to `build/shots/` (never touches the real save):
 /Applications/Godot.app/Contents/MacOS/Godot --path ~/math-garden -- --selftest
 ```
 
+## Art
+Everything is pixel art made with PixelLab in one style, matched to Biscuit: the hills
+backdrop (sky, sun and clouds sit behind it), 8 flowers, the garden things, Biscuit's
+wearables and tools, and little bits (stars, padlocks, sparkles, grass tufts). Flowers
+and things come out of PixelLab with white petals/parts, and the import splits those
+into a separate greyscale layer, so the game still colors them in any petal or center
+color. To bring in new or redone sprites, put the PNGs (named by id, e.g. `daisy.png`,
+`backdrop.png`) in a folder and run
+`Godot --headless --path . --script tools/import_art.gd -- <folder>`.
+
 ## Files
 - `scripts/game.gd`: save data, problem maker, levels, sounds (made in code), read-aloud.
-- `scripts/art.gd`: the scenery and flowers, drawn with shapes (Biscuit is the only image art).
+- `scripts/art.gd`: draws the pixel-art sprites (flowers, critters, scenery) with their colors.
+- `assets/art/`: the sprites, made with PixelLab; `scripts/sprite_info.gd` (generated) says where each sits in its PNG.
 - `assets/fonts/Fredoka.ttf`: the rounded font (SIL Open Font License, `assets/fonts/OFL.txt`).
 - `scripts/cat.gd`: Biscuit's animation, things to wear, levels and rewards; `scripts/cat_view.gd` puts her on screen.
 - `scripts/pictures.gd`: the coloring-book pictures (add your own: a list of shapes and colors).

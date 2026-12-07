@@ -601,9 +601,7 @@ func _picture_card(id: String) -> Button:
 			Pictures.draw_template(ci, id, xf, done, 0.0, 0.45)
 		_draw_thumb_items(ci, id, area.grow(-4), xf)
 		if done:
-			var sc := Vector2(ci.size.x - 22, 20)
-			ci.draw_colored_polygon(Art.star_pts(sc, 16, 7), Color("#ffb627"))
-			ci.draw_colored_polygon(Art.star_pts(sc, 12, 5), Color("#ffd23f")))
+			Art.icon(ci, "gold_star", Vector2(ci.size.x - 22, 20), 34))
 	thumb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b.add_child(thumb)
 	var l := Game.label(Pictures.NAMES[id] if open else "Locked", 22,
@@ -696,7 +694,7 @@ func _open_wardrobe(greet := true) -> void:
 			var f := Game.style(Color("#ff8cc6"), 10)
 			f.shadow_size = 0
 			ci.draw_style_box(f, Rect2(r.position + Vector2(4, 4), Vector2((r.size.x - 8) * frac, 18)))
-		ci.draw_colored_polygon(Art.star_pts(r.end + Vector2(-2, -13), 16, 7), Color("#ffd23f")), Vector2(250, 34)))
+		Art.icon(ci, "gold_star", r.end + Vector2(-2, -13), 34), Vector2(250, 34)))
 	var more := "Top level! Master gardener!" if nxt < 0 \
 		else "Solve %d more for level %d!" % [nxt - solved, lv + 1]
 	var more_l := Game.label(more, 20, Color("#6b4226"), Color.WHITE)
@@ -747,8 +745,7 @@ func _reward_tile(r: Dictionary, big: CatView) -> Button:
 	var icon := Doodle.make(func(ci: Control, tt: float) -> void:
 		var c := Vector2(ci.size.x / 2, 54)
 		if not have:
-			ci.draw_arc(c + Vector2(0, -8), 13, PI, TAU, 12, Color("#a9b2b8"), 6, true)
-			ci.draw_rect(Rect2(c + Vector2(-18, -8), Vector2(36, 28)), Color("#a9b2b8"))
+			Art.icon(ci, "lock", c, 46)
 			return
 		var sc: float = {"hat": 0.78, "crown": 0.95, "wheelbarrow": 0.95, "scarf": 1.1}.get(id, 1.0)
 		Cat.reward_icon(ci, id, c, sc, tt)
@@ -1190,8 +1187,8 @@ func _draw() -> void:
 		for i in _plan_pts.size():
 			var pulse := 0.5 + 0.5 * sin(t * 5.0 + i * 0.37)
 			var sp: Vector2 = _plan_pts[i]
-			Art.circle(self, sp, 3.5 + 2.5 * pulse, Color(1.0, 0.93, 0.35, 0.85 * fade))
-			Art.circle(self, sp, 1.6, Color(1, 1, 1, fade))
+			Art.sprite(self, "sparkle", sp, 0.42 + 0.22 * pulse, Art.pivot("sparkle", Vector2(0.5, 0.5)),
+				Color.WHITE, Color.WHITE, 0.0, Vector2.ONE, Rect2(), fade)
 	# A friendly bee buzzing around.
 	var bp := Vector2(size.x * 0.5 + sin(t * 0.37) * size.x * 0.35, r.position.y + 20 + sin(t * 0.83) * 40)
 	Art.bee(self, bp, 1.1, Color("#ffd23f"), t)
@@ -1203,9 +1200,11 @@ func _draw() -> void:
 		col.a = minf(1.0, k * 1.5)
 		match p.kind:
 			"star":
-				draw_colored_polygon(Art.star_pts(p.p, 9 * k + 3, 4 * k + 1.5), col)
+				Art.sprite(self, "sparkle", p.p, 0.2 + 0.35 * k, Art.pivot("sparkle", Vector2(0.5, 0.5)),
+					Color.WHITE, Color.WHITE, 0.0, Vector2.ONE, Rect2(), col.a)
 			"drop":
-				Art.ellipse(self, p.p, 3.5, 6, col)
+				Art.sprite(self, "drop", p.p, 0.28, Art.pivot("drop", Vector2(0.5, 0.5)),
+					Color.WHITE, Color.WHITE, 0.0, Vector2.ONE, Rect2(), col.a)
 			_:
 				Art.circle(self, p.p, 5 * k + 2, col)
 
@@ -1251,8 +1250,11 @@ func _draw_sign() -> void:
 		fs_box.shadow_size = 0
 		draw_style_box(fs_box, fill)
 	var star_c := bar.end + Vector2(18, -13)
-	draw_colored_polygon(Art.star_pts(star_c, 17, 7.5), Color("#ffb627") if done else Color(1, 1, 1, 0.8))
-	draw_colored_polygon(Art.star_pts(star_c, 12, 5.5), Color("#ffd23f") if done else Color("#e6e9eb"))
+	if done:
+		Art.icon(self, "gold_star", star_c, 38)
+	else:
+		Art.sprite(self, "gold_star", star_c, 38.0 / 49.0, Art.pivot("gold_star", Vector2(0.5, 0.5)),
+			Color.WHITE, Color.WHITE, 0.0, Vector2.ONE, Rect2(), 0.4)
 
 
 func _draw_version() -> void:
