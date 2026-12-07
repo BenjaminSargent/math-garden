@@ -1,3 +1,5 @@
 .godot/
 /build/
 /voice-samples/
+shot_*.png
+shot_*.png.import
