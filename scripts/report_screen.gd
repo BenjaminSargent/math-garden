@@ -92,7 +92,7 @@ func _ready() -> void:
 	box.add_child(_note(_rounds_text()))
 
 	box.add_child(_heading("About this report"))
-	box.add_child(_note("It is kept on this device only, inside the game's save. Detailed answers (times, wrong picks, days) are recorded from version 1.33 on; the all-time totals and times-table map include everything before that too. Reset in Settings erases it."))
+	box.add_child(_note("It is kept on this device only, inside the game's save. Detailed answers (times, wrong picks, days) are recorded from 7 Dec 2026 on; the all-time totals and times-table map include everything before that too. Reset in Settings erases it."))
 
 
 # ------------------------------------------------------------------ data
