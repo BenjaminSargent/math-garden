@@ -81,6 +81,17 @@ const FRAME_TOP := {
 	"think": [22, 23, 25, 23, 21, 21, 21, 22, 24],
 	"wave": [22, 24, 24, 22, 20, 20, 21, 21, 21],
 }
+## The top of her white collar in every frame (tools/biscuit_layers.gd measures it; where
+## her hands cover it, it is her head's height plus 50).
+const NECK := {
+	"cheer": [72, 75, 74, 70, 67, 67, 71, 71, 72],
+	"encourage": [72, 71, 73, 77, 78, 78, 78, 78, 77],
+	"happy": [72, 71, 71, 74, 76, 75, 73, 73, 76],
+	"idle": [72, 72, 73, 75, 76, 76, 75, 74, 73],
+	"talk": [72, 71, 71, 73, 75, 75, 75, 73, 73],
+	"think": [72, 73, 74, 72, 71, 71, 71, 72, 73],
+	"wave": [72, 74, 74, 72, 70, 70, 71, 71, 71],
+}
 ## Where her feet are, for the clips where she jumps.
 const FRAME_BOTTOM := {
 	"cheer": [129, 129, 129, 127, 121, 117, 122, 128, 129],
@@ -109,29 +120,82 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 	Art.ellipse(ci, feet + Vector2(4, 2) * s, 30 * s, 7 * s, Color(0, 0, 0, 0.14))
 	ci.draw_texture_rect(frames[i], Rect2(feet - SPRITE_FEET * px, Vector2(SPRITE_SIZE, SPRITE_SIZE) * px), false)
 
-	# Her things go on over the picture, following her head as it bobs.
-	var head_dy: float = (FRAME_TOP[anim][i] - FRAME_TOP["idle"][0]) * UNITS_PER_PIXEL
+	# Her things, fitted to her: the frames say where her head and collar are, and parts
+	# of her are drawn back over each thing so she wears it (ears poke through her hat,
+	# her chin and hands stay in front of a scarf, her hair hides the arms of her glasses).
+	var origin := feet - SPRITE_FEET * px
+	var tex: Texture2D = frames[i]
+	var dy: float = FRAME_TOP[anim][i] - FRAME_TOP["idle"][0]
+	var head_dy: float = dy * UNITS_PER_PIXEL
 	var feet_dy: float = 0.0
 	if FRAME_BOTTOM.has(anim):
 		feet_dy = (FRAME_BOTTOM[anim][i] - SPRITE_FEET.y) * UNITS_PER_PIXEL
-	var at := func(x: float, y: float) -> Vector2: return feet + Vector2(x, y + head_dy) * s
+	var spot := func(x: float, y: float) -> Vector2: return origin + Vector2(x, y) * px
 
+	var neck_item: String = wear.get("neck", "")
+	if neck_item != "":
+		var collar: Vector2 = spot.call(75.5, NECK[anim][i])
+		match neck_item:
+			"scarf": Art.sprite(ci, "scarf", collar + Vector2(0, -2) * s, 1.0 * s,
+				Art.pivot("scarf", Vector2(0.5, 0.12)), Color.WHITE, Color.WHITE, sin(t * 3.0) * 0.03)
+			"medal": Art.sprite(ci, "medal", collar + Vector2(0, -3) * s, 1.15 * s,
+				Art.pivot("medal", Vector2(0.5, 0.0)))
+		var skin: Texture2D = _skin_frames(anim)[i]
+		ci.draw_texture_rect(skin, Rect2(origin, Vector2(SPRITE_SIZE, SPRITE_SIZE) * px), false)
 	if wear.get("feet", "") == "boots" and anim != "cheer":
 		Art.sprite(ci, "boots", feet + Vector2(0, 1 + feet_dy) * s, 1.28 * s, Art.pivot("boots"))
-	match wear.get("neck", ""):
-		"scarf": Art.sprite(ci, "scarf", feet + Vector2(0, -82 + head_dy * 0.7) * s, 1.23 * s,
-			Art.pivot("scarf", Vector2(0.5, 0.2)), Color.WHITE, Color.WHITE, sin(t * 3.0) * 0.03)
-		"medal": Art.sprite(ci, "medal", feet + Vector2(0, -84 + head_dy * 0.7) * s, 1.34 * s,
-			Art.pivot("medal", Vector2(0.5, 0.0)))
 	if wear.get("face", "") == "glasses":
-		Art.sprite(ci, "glasses", at.call(0, -97), 1.2 * s, Art.pivot("glasses", Vector2(0.5, 0.5)))
+		Art.sprite(ci, "glasses", spot.call(75.5, 56 + dy), 0.92 * s, Art.pivot("glasses", Vector2(0.5, 0.5)))
+		# Her hair falls over the arms.
+		_over(ci, tex, origin, px, Rect2(36, 48 + dy, 25, 18))
+		_over(ci, tex, origin, px, Rect2(91, 48 + dy, 25, 18))
 	match wear.get("head", ""):
-		"hat": Art.sprite(ci, "hat", at.call(0, -131), 1.8 * s, Art.pivot("hat", Vector2(0.5, 0.85)),
-			Color.WHITE, Color.WHITE, sin(t * 2.0) * 0.02)
-		"crown": Art.sprite(ci, "crown", at.call(0, -142), 1.35 * s, Art.pivot("crown", Vector2(0.5, 0.5)))
+		"hat":
+			Art.sprite(ci, "hat", spot.call(75.5, 36 + dy), 1.05 * s, Art.pivot("hat", Vector2(0.5, 0.86)),
+				Color.WHITE, Color.WHITE, sin(t * 2.0) * 0.02, Vector2(1.0, 0.9))
+			# Her ears come up through the hat.
+			for side in [1.0, -1.0]:
+				_over_poly(ci, tex, origin, px, EAR, side, dy)
+		"crown":
+			# The back of the ring goes behind her head; its sides and front show.
+			Art.sprite(ci, "crown", spot.call(75.5, 37 + dy), 1.62 * s, Art.pivot("crown", Vector2(0.5, 0.5)),
+				Color.WHITE, Color.WHITE, 0.0, Vector2(1.0, 0.5))
+			_over(ci, tex, origin, px, Rect2(0, 0, SPRITE_SIZE, 37 + dy))
 	# A tool in her hand while her arms are down.
 	if held != "" and anim in ["idle", "talk"]:
 		draw_tool(ci, held, feet + Vector2(42, -50 + head_dy * 0.5) * s, s, t)
+
+
+## Her left ear above a hat brim, in sprite pixels (mirrored for the right one).
+const EAR := [Vector2(50, 19), Vector2(58, 19), Vector2(71, 30), Vector2(67, 34), Vector2(50, 36)]
+
+
+## Draws polygon `poly` of her frame (mirrored across her middle when side < 0) back on top.
+static func _over_poly(ci: CanvasItem, tex: Texture2D, origin: Vector2, px: float, poly: Array,
+		side: float, dy: float) -> void:
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for p: Vector2 in poly:
+		var q := Vector2(p.x if side > 0 else 2 * SPRITE_FEET.x - p.x, p.y + dy)
+		pts.append(origin + q * px)
+		uvs.append(q / SPRITE_SIZE)
+	ci.draw_colored_polygon(pts, Color.WHITE, uvs, tex)
+
+
+## Draws part `r` (in sprite pixels) of her frame back on top of something she wears.
+static func _over(ci: CanvasItem, tex: Texture2D, origin: Vector2, px: float, r: Rect2) -> void:
+	ci.draw_texture_rect_region(tex, Rect2(origin + r.position * px, r.size * px), r)
+
+
+## Just her skin and its outline in each frame (tools/biscuit_layers.gd makes them).
+static func _skin_frames(anim: String) -> Array:
+	var key := "skin_" + anim
+	if not _tex.has(key):
+		var list := []
+		for n in FRAME_TOP[anim].size():
+			list.append(load("res://assets/biscuit/skin_%s_%d.png" % [anim, n]))
+		_tex[key] = list
+	return _tex[key]
 
 
 static func _frames(anim: String) -> Array:
