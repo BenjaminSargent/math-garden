@@ -248,8 +248,9 @@ func set_page(id: String) -> void:
 func picture_unlocked(id: String) -> bool:
 	if id == "free":
 		return true
-	var i := Pictures.ORDER.find(id)
-	return i == 0 or (i > 0 and data.pictures_done.has(Pictures.ORDER[i - 1]))
+	var list := Pictures.book(id)
+	var i := list.find(id)
+	return i == 0 or (i > 0 and data.pictures_done.has(list[i - 1]))
 
 
 ## Marks a picture finished. Returns the picture this unlocks, or "".
@@ -258,9 +259,12 @@ func finish_picture(id: String) -> String:
 		return ""
 	data.pictures_done.append(id)
 	save_data()
-	var i := Pictures.ORDER.find(id)
-	if i >= 0 and i + 1 < Pictures.ORDER.size():
-		return Pictures.ORDER[i + 1]
+	var list := Pictures.book(id)
+	var i := list.find(id)
+	if i >= 0 and i + 1 < list.size():
+		return list[i + 1]
+	if list == Pictures.ORDER:
+		return Pictures.PBN_ORDER[0]  # on to the paint-by-number book
 	return ""
 
 
@@ -683,6 +687,10 @@ static func line_picture_start(name: String) -> String:
 
 static func line_picture_done(name: String) -> String:
 	return "You finished the %s! It looks beautiful!" % name
+
+
+static func line_pbn_start(name: String) -> String:
+	return "Let's paint the %s by numbers! Tap a number in the key to pick its flower." % name
 
 
 static func line_picture_unlocked(name: String) -> String:

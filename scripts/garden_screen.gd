@@ -25,6 +25,8 @@ const FLOWER_HEAD := 62.0
 const DECOR_HEAD := 24.0
 ## Picture pages use short stems so the flower heads do the coloring.
 const PICTURE_STEM := 0.4
+## Room above a paint-by-number picture for its key.
+const KEY_H := 54.0
 
 var tool := "flower"
 var flower_kind := "daisy"
@@ -46,6 +48,10 @@ var _dragging := false
 var _pressing := false
 var _last_water := 0.0
 var _coverage := 0.0
+## Paint by number: how much of each region holds the right flowers (0..1).
+var _part_frac: Array = []
+var _skip_release := false
+var _last_wrong := -100.0
 var _coverage_dirty := true
 
 var _seed_label: Label
@@ -100,6 +106,9 @@ func _greet() -> void:
 	if page == "free":
 		if Game.items().is_empty():
 			_toast_msg("Pick a flower and a color, then tap the grass to plant!", 4.0)
+	elif Game.items().is_empty() and Pictures.is_pbn(page):
+		_toast_msg("Paint by number! Plant the right flower on each number.", 5.0)
+		Game.say(Game.line_pbn_start(Pictures.NAMES[page]))
 	elif Game.items().is_empty():
 		var nm: String = Pictures.NAMES[page]
 		_toast_msg("Color in the %s with flowers! Tap inside the dotted lines." % nm, 4.5)
@@ -114,8 +123,16 @@ func stem() -> float:
 	return PICTURE_STEM if is_picture() else 1.0
 
 
-func garden_rect() -> Rect2:
-	return Rect2(30, HORIZON + 24, size.x - 60, size.y - TOOLBAR_H - HORIZON - 34)
+## The lawn area for a page (the current one by default).
+func garden_rect(page := "") -> Rect2:
+	if page == "":
+		page = Game.data.page
+	var top := HORIZON + 24 + (KEY_H if Pictures.is_pbn(page) else 0.0)
+	return Rect2(30, top, size.x - 60, size.y - TOOLBAR_H - top - 10)
+
+
+func is_pbn() -> bool:
+	return Pictures.is_pbn(Game.data.page)
 
 
 func _item_pos(it: Dictionary) -> Vector2:
@@ -528,7 +545,10 @@ func _start_update_checks() -> void:
 
 # ------------------------------------------------------------------ picture book
 
-func _open_picker() -> void:
+func _open_picker(book := "") -> void:
+	if book == "":
+		book = "pbn" if Pictures.is_pbn(Game.data.page) \
+			or Game.data.pictures_done.has(Pictures.ORDER[-1]) else "color"
 	_close_overlay()
 	_overlay = Control.new()
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -547,13 +567,26 @@ func _open_picker() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	card.add_child(box)
-	box.add_child(Game.label("Pick a picture to color in", 40, Color("#9b5de5"), Color.WHITE))
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("separation", 16)
+	box.add_child(tabs)
+	for b in [["color", "Coloring Book", Color("#9b5de5")], ["pbn", "Paint by Number", Color("#ff7a59")]]:
+		var on: bool = b[0] == book
+		var tb := Game.button(b[1], b[2] if on else Color("#c4c9cc"), 28, Vector2(270, 64))
+		tb.modulate = Color.WHITE if on else Color(1, 1, 1, 0.85)
+		var which: String = b[0]
+		tb.pressed.connect(func() -> void:
+			if which != book:
+				Game.play("tap")
+				_open_picker(which))
+		tabs.add_child(tb)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	box.add_child(grid)
-	for id in ["free"] + Pictures.ORDER:
+	for id in (["free"] + Pictures.ORDER if book == "color" else Pictures.PBN_ORDER):
 		grid.add_child(_picture_card(id))
 	var close := Game.button("Close", Color("#8fa3b3"), 28, Vector2(180, 60))
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -618,10 +651,11 @@ func _picture_card(id: String) -> Button:
 ## Little colored dots for what's planted on a page, drawn into a thumbnail.
 func _draw_thumb_items(ci: CanvasItem, id: String, area: Rect2, xf: Transform2D) -> void:
 	var list: Array = Game.data.pages.get(id, [])
-	var gr := garden_rect()
+	var cur := garden_rect()
+	var gr := garden_rect(id)
 	var to_design := Pictures.fit(gr).affine_inverse()
 	for it: Dictionary in list:
-		var head := _head_pos(it)
+		var head := gr.position + (_head_pos(it) - cur.position) / cur.size * gr.size
 		var p: Vector2
 		if id == "free":
 			p = area.position + (head - gr.position) / gr.size * area.size
@@ -776,37 +810,109 @@ func _reward_tile(r: Dictionary, big: CatView) -> Button:
 
 # ------------------------------------------------------------------ coverage
 
-## Fraction of the picture covered by flower heads (0..1).
+## How close the picture is to finished (1.0 = finished). For a coloring picture it's
+## how much is covered with flower heads; for paint by number, how much of every part
+## holds the right flowers in the right color.
 func coverage() -> float:
 	if not is_picture():
 		return 0.0
 	if not _coverage_dirty or _painting:
 		return _coverage
 	_coverage_dirty = false
-	var pts: Array = Pictures.samples(Game.data.page)
+	var page: String = Game.data.page
+	var pts: Array = Pictures.samples(page)
 	if pts.is_empty():
 		_coverage = 0.0
 		return 0.0
+	var hit := _covered_samples()
+	if not Pictures.is_pbn(page):
+		_coverage = clampf(float(hit.count(true)) / pts.size() / Pictures.DONE_AT, 0.0, 1.0)
+		return _coverage
+	var own := Pictures.sample_owners(page)
+	var n := Pictures.regions(page).size()
+	var tot: Array = []
+	var good: Array = []
+	tot.resize(n)
+	tot.fill(0)
+	good.resize(n)
+	good.fill(0)
+	for i in pts.size():
+		tot[own[i]] += 1
+		if hit[i]:
+			good[own[i]] += 1
+	_part_frac.resize(n)
+	var sum := 0.0
+	var parts := 0
+	for r in n:
+		_part_frac[r] = float(good[r]) / tot[r] if tot[r] > 0 else 1.0
+		if tot[r] > 0:
+			sum += minf(1.0, _part_frac[r] / Pictures.PART_DONE_AT)
+			parts += 1
+	_coverage = sum / maxi(1, parts)
+	if _coverage > 0.999:
+		_coverage = 1.0
+	return _coverage
+
+
+## For each sample point of the picture: is it covered (by the right flower, in paint
+## by number)?
+func _covered_samples() -> Array:
+	var page: String = Game.data.page
+	var pbn := Pictures.is_pbn(page)
+	var regs := Pictures.regions(page)
+	var own := Pictures.sample_owners(page) if pbn else []
 	var xf := Pictures.fit(garden_rect())
 	var heads: Array = []
 	for it: Dictionary in Game.items():
-		heads.append([_head_pos(it), _head_radius(it)])
-	var covered := 0
-	for dp: Vector2 in pts:
-		var sp := xf * dp
+		var need := -1
+		if pbn:
+			need = _flower_number(it)
+			if need < 0:
+				continue
+		heads.append([_head_pos(it), _head_radius(it), need])
+	var out: Array = []
+	var pts: Array = Pictures.samples(page)
+	for i in pts.size():
+		var sp: Vector2 = xf * (pts[i] as Vector2)
+		var ok := false
 		for h in heads:
-			if sp.distance_squared_to(h[0]) <= h[1] * h[1]:
-				covered += 1
+			if (not pbn or h[2] == regs[own[i]].n) and sp.distance_squared_to(h[0]) <= h[1] * h[1]:
+				ok = true
 				break
-	_coverage = float(covered) / pts.size()
-	return _coverage
+		out.append(ok)
+	return out
+
+
+## Paint by number: which number this flower is right for, or -1.
+## A flower she hasn't unlocked yet can be stood in for by any flower of that color.
+func _flower_number(it: Dictionary) -> int:
+	if not Game.FLOWERS.has(it.id):
+		return -1
+	var keys: Array = Pictures.KEYS[Game.data.page]
+	for n in keys.size():
+		var kind: String = keys[n][0]
+		if Game.PETAL_COLORS[keys[n][1]].to_html(false) != String(it.c):
+			continue
+		if it.id == kind or not Game.data.unlocked.has(kind):
+			return n + 1
+	return -1
+
+
+## Paint by number: the number of the part under a screen point, or 0.
+func _number_at(p: Vector2) -> int:
+	var dp := Pictures.fit(garden_rect()).affine_inverse() * p
+	var regs := Pictures.regions(Game.data.page)
+	for i in range(regs.size() - 1, -1, -1):
+		if Geometry2D.is_point_in_polygon(dp, regs[i].pts):
+			return regs[i].n
+	return 0
 
 
 func _check_finished() -> void:
 	_coverage_dirty = true
 	if not is_picture() or Game.data.pictures_done.has(Game.data.page):
 		return
-	if coverage() >= Pictures.DONE_AT:
+	if coverage() >= 1.0:
 		var page: String = Game.data.page
 		var next := Game.finish_picture(page)
 		_celebrate(page, next)
@@ -883,6 +989,16 @@ func _celebrate(page: String, next: String) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and is_pbn():
+			for chip in _key_chips():
+				if (chip[0] as Rect2).grow(4).has_point(event.position):
+					_skip_release = true
+					_pick_number(chip[1])
+					return
+		if not event.pressed and _skip_release:
+			_skip_release = false
+			_pressing = false
+			return
 		if event.pressed and _brushing():
 			_painting = true
 			_paint_at(event.position)
@@ -1005,7 +1121,10 @@ func plant_at(p: Vector2, finish := true) -> void:
 	for k in 6:
 		_spark(p, Color("#fff4a3"), "star")
 	_coverage_dirty = true
-	_cat_chatter()
+	if is_pbn() and tool == "flower":
+		_check_number(it, p)
+	else:
+		_cat_chatter()
 	if finish:
 		Game.save_data()
 		_check_finished()
@@ -1059,6 +1178,89 @@ func _plant_bunch(p: Vector2) -> void:
 	_check_finished()
 
 
+# ------------------------------------------------------------------ paint by number
+
+const COLOR_NAMES := ["pink", "light pink", "red", "orange", "yellow", "white", "light green",
+	"teal", "blue", "purple", "lavender", "brown"]
+const FLOWER_PLURALS := {
+	"daisy": "daisies", "tulip": "tulips", "sunflower": "sunflowers", "rose": "roses",
+	"bell": "bluebells", "star": "star flowers", "heart": "heart flowers", "rainbow": "rainbow flowers",
+}
+
+
+## "yellow sunflowers": what number n of this picture needs.
+func _number_words(n: int) -> String:
+	var k: Array = Pictures.KEYS[Game.data.page][n - 1]
+	return "%s %s" % [COLOR_NAMES[k[1]], FLOWER_PLURALS.get(k[0], k[0])]
+
+
+## The key above the picture: [Rect2, number] for each chip.
+func _key_chips() -> Array:
+	var keys: Array = Pictures.KEYS.get(Game.data.page, [])
+	var w := 108.0
+	var gap := 10.0
+	var total := keys.size() * w + (keys.size() - 1) * gap
+	var x := (size.x - total) / 2.0
+	var out: Array = []
+	for i in keys.size():
+		out.append([Rect2(x + i * (w + gap), HORIZON + 22, w, 50), i + 1])
+	return out
+
+
+func _draw_key() -> void:
+	var font := get_theme_default_font()
+	var regs := Pictures.regions(Game.data.page)
+	for chip in _key_chips():
+		var r: Rect2 = chip[0]
+		var n: int = chip[1]
+		var k: Array = Pictures.KEYS[Game.data.page][n - 1]
+		var col: Color = Game.PETAL_COLORS[k[1]]
+		var picked: bool = tool == "flower" and petal_i == k[1] and flower_kind == k[0]
+		draw_style_box(Game.style(Color("#fffaf0"), 20, 5 if picked else 3,
+			Color("#ffb627") if picked else Color("#e6c79c"), 3), r)
+		# Number badge.
+		var bc := r.position + Vector2(25, r.size.y / 2)
+		draw_circle(bc, 16, col.lerp(Color.WHITE, 0.55))
+		draw_circle(bc, 16, col.darkened(0.25), false, 3.0)
+		var txt := str(n)
+		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		draw_string(font, bc + Vector2(-tw / 2, 9), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#3b2a20"))
+		# The flower it needs.
+		Art.flower_head(self, k[0], r.position + Vector2(r.size.x - 35, r.size.y / 2), 0.62, col,
+			Game.CENTER_COLORS[center_i], sin(t * 2.0) * 0.06 if picked else 0.0)
+		# A star once every part with this number is done.
+		var all_done := not _part_frac.is_empty()
+		for i in regs.size():
+			if regs[i].n == n and i < _part_frac.size() and _part_frac[i] < Pictures.PART_DONE_AT:
+				all_done = false
+		if all_done or Game.data.pictures_done.has(Game.data.page):
+			Art.icon(self, "gold_star", r.position + Vector2(r.size.x - 6, 6), 24)
+
+
+## Tapping a number in the key picks its flower and color.
+func _pick_number(n: int) -> void:
+	var k: Array = Pictures.KEYS[Game.data.page][n - 1]
+	Game.play("tap", 0.9 + n * 0.04)
+	if Game.data.unlocked.has(k[0]):
+		flower_kind = k[0]
+	petal_i = k[1]
+	_select_tool("flower")
+	_cat.speak("Number %d is %s!" % [n, _number_words(n)], 2.5, true)
+
+
+## Says so (now and then) when a flower doesn't match the number it's planted on.
+func _check_number(it: Dictionary, p: Vector2) -> void:
+	var n := _number_at(p)
+	if n <= 0 or _flower_number(it) == n:
+		_cat_chatter()
+		return
+	if t - _last_wrong < 6.0:
+		return
+	_last_wrong = t
+	_cat.react("think", 1.5)
+	_cat.speak("Oops! That's number %d. It needs %s." % [n, _number_words(n)], 3.0, true)
+
+
 # ------------------------------------------------------------------ the garden plan
 
 func _refresh_plan_btn() -> void:
@@ -1083,18 +1285,11 @@ func _uncovered_points() -> Array:
 	if not is_picture():
 		return out
 	var xf := Pictures.fit(garden_rect())
-	var heads: Array = []
-	for it: Dictionary in Game.items():
-		heads.append([_head_pos(it), _head_radius(it)])
-	for dp: Vector2 in Pictures.samples(Game.data.page):
-		var sp := xf * dp
-		var hit := false
-		for h in heads:
-			if sp.distance_squared_to(h[0]) <= h[1] * h[1]:
-				hit = true
-				break
-		if not hit:
-			out.append(sp)
+	var hit := _covered_samples()
+	var pts: Array = Pictures.samples(Game.data.page)
+	for i in pts.size():
+		if not hit[i]:
+			out.append(xf * (pts[i] as Vector2))
 	return out
 
 
@@ -1156,8 +1351,15 @@ func _draw() -> void:
 	Art.backdrop(self, size, t, HORIZON)
 	var r := garden_rect()
 	if is_picture():
-		Pictures.draw_template(self, Game.data.page, Pictures.fit(r),
-			Game.data.pictures_done.has(Game.data.page), t)
+		var done_pic: bool = Game.data.pictures_done.has(Game.data.page)
+		Pictures.draw_template(self, Game.data.page, Pictures.fit(r), done_pic, t)
+		if is_pbn():
+			coverage()
+			var part_done: Array = []
+			for f in _part_frac:
+				part_done.append(done_pic or f >= Pictures.PART_DONE_AT)
+			Pictures.draw_numbers(self, Game.data.page, Pictures.fit(r), part_done, get_theme_default_font(), t)
+			_draw_key()
 	# Items, back to front.
 	var list := Game.items()
 	var order: Array = range(list.size())
@@ -1234,7 +1436,7 @@ func _draw_sign() -> void:
 		return
 	# Progress bar: full when the picture counts as finished.
 	var done: bool = Game.data.pictures_done.has(page)
-	var frac := 1.0 if done else clampf(coverage() / Pictures.DONE_AT, 0.0, 1.0)
+	var frac := 1.0 if done else clampf(coverage(), 0.0, 1.0)
 	var bar := Rect2(c.x - 130, c.y + 38, 260, 26)
 	draw_style_box(Game.style(Color(1, 1, 1, 0.9), 13), bar)
 	if frac > 0.02:

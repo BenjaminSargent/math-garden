@@ -12,6 +12,13 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
 - A bar under the sign fills as the picture gets covered. At 70% it's finished: confetti,
   a gold outline, and the next picture unlocks. **Pictures** lets her switch between
   them; there's also a **Free Garden** page for planting anything anywhere.
+- After the coloring book comes the **Paint by Number** book (strawberry, ladybug, hot air
+  balloon, sailboat, ice cream, mushroom house, owl, turtle, castle, rocket). Every part
+  of the picture has a number, and the key above it says which flower and color goes
+  there (tap a number in the key to pick it). A part only counts when it's filled with the
+  right flower in the right color, and every part has to be 80% filled, so these take about
+  twice as many flowers. If she plants the wrong flower on a number, Biscuit says which
+  one it needs.
 - Drag anything to move it. **Dig** gives the seed back, so rearranging is free.
   **Water** makes everything dance.
 - **Grow Seeds!** opens the practice menu:
@@ -128,7 +135,8 @@ color. To bring in new or redone sprites, put the PNGs (named by id, e.g. `daisy
 - `assets/art/`: the sprites, made with PixelLab; `scripts/sprite_info.gd` (generated) says where each sits in its PNG.
 - `assets/fonts/Fredoka.ttf`: the rounded font (SIL Open Font License, `assets/fonts/OFL.txt`).
 - `scripts/cat.gd`: Biscuit's animation, things to wear, levels and rewards; `scripts/cat_view.gd` puts her on screen.
-- `scripts/pictures.gd`: the coloring-book pictures (add your own: a list of shapes and colors).
+- `scripts/pictures.gd`: the coloring-book and paint-by-number pictures (add your own: a list of
+  shapes and colors; a paint-by-number picture also has a key of [flower, color] per number).
 - `scripts/garden_screen.gd`, `practice_menu.gd`, `practice_screen.gd`,
   `problem_visual.gd`, `settings_screen.gd`, `main.gd`.
 - Tuning (seeds per round, problems per round, unlock order) is at the top of `game.gd`.

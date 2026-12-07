@@ -279,3 +279,65 @@ func _tour() -> void:
 	g._open_wardrobe(false)
 	await _wait(0.8)
 	await _shot("16_wardrobe_hat")
+	g._close_overlay()
+	await _paint_by_number()
+
+
+## Paint by number: every part has room for a number, wrong flowers don't count,
+## and filling every part with the right flowers finishes it.
+func _paint_by_number() -> void:
+	for id in Pictures.PBN_ORDER:
+		for i in Pictures.regions(id).size():
+			_expect(Pictures.label_points(id)[i].x >= 0, "%s part %d has room" % [id, i])
+	_expect(Game.finish_picture("flower") == "strawberry" or Game.data.pictures_done.has("flower"),
+		"coloring book leads to paint by number")
+	_expect(Game.picture_unlocked("strawberry") and not Game.picture_unlocked("ladybug"), "strawberry open")
+	Game.data.seeds = 2000
+	for id in Pictures.PBN_ORDER:
+		Game.set_page(id)
+		main.show_garden()
+		await _wait(0.5)
+		await _shot("20_pbn_" + id)
+	Game.set_page("strawberry")
+	main.show_garden()
+	var g: Control = main.current
+	await _wait(0.4)
+	g._pick_number(2)
+	var xf := Pictures.fit(g.garden_rect())
+	var pts: Array = Pictures.samples("strawberry")
+	var own: Array = Pictures.sample_owners("strawberry")
+	var regs: Array = Pictures.regions("strawberry")
+	# A wrong flower on part 1 doesn't count.
+	var p1 := xf * (Pictures.label_points("strawberry")[0] as Vector2)
+	g.size_i = 1
+	g.plant_at(p1)
+	_expect(g.coverage() < 0.01, "wrong flower doesn't count")
+	g._dig(Game.items().size() - 1)
+	var planted := 0
+	for pass_i in 3:
+		for i in pts.size():
+			if Game.data.pictures_done.has("strawberry"):
+				break
+			var sp: Vector2 = xf * (pts[i] as Vector2)
+			if g._covered_samples()[i]:
+				continue
+			var n: int = regs[own[i]].n
+			var k: Array = Pictures.KEYS["strawberry"][n - 1]
+			g.flower_kind = k[0]
+			g.petal_i = k[1]
+			g.size_i = 0 if n == 3 else 1
+			g.plant_at(sp)
+			planted += 1
+			if planted == 25:
+				await _wait(0.6)
+				await _shot("21_pbn_half")
+	print("strawberry finished with %d flowers" % planted)
+	_expect(Game.data.pictures_done.has("strawberry"), "strawberry finished")
+	_expect(Game.picture_unlocked("ladybug"), "ladybug unlocked")
+	await _wait(2.2)
+	await _shot("22_pbn_done")
+	g._close_overlay()
+	g._open_picker()
+	await _wait(0.5)
+	await _shot("23_pbn_picker")
+	g._close_overlay()
