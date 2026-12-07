@@ -71,6 +71,11 @@ const UNITS := {
 static var _tex := {}
 
 
+## A sprite's content box and layers (Biscuit's colour-in things live in WearInfo).
+static func info(id: String) -> Dictionary:
+	return SpriteInfo.INFO[id] if SpriteInfo.INFO.has(id) else WearInfo.INFO[id]
+
+
 static func tex(name: String) -> Texture2D:
 	if not _tex.has(name):
 		_tex[name] = load("res://assets/art/%s.png" % name)
@@ -80,7 +85,7 @@ static func tex(name: String) -> Texture2D:
 ## The point of sprite `id`'s picture at `anchor` (0..1 across its content box): (0.5, 1)
 ## is the bottom middle, (0.5, 0.5) the centre.
 static func pivot(id: String, anchor := Vector2(0.5, 1.0)) -> Vector2:
-	var r: Array = SpriteInfo.INFO[id].r
+	var r: Array = info(id).r
 	return Vector2(r[0], r[1]) + Vector2(r[2], r[3]) * anchor
 
 
@@ -91,7 +96,7 @@ static func sprite(ci: CanvasItem, id: String, at: Vector2, k: float, piv: Vecto
 		src := Rect2(), alpha := 1.0) -> void:
 	if k < 0.004:
 		return
-	var inf: Dictionary = SpriteInfo.INFO[id]
+	var inf := info(id)
 	var r := src
 	if not r.has_area():
 		r = Rect2(inf.r[0], inf.r[1], inf.r[2], inf.r[3])
@@ -107,7 +112,7 @@ static func sprite(ci: CanvasItem, id: String, at: Vector2, k: float, piv: Vecto
 
 ## A sprite `size` units across its longer side, centred on `c`.
 static func icon(ci: CanvasItem, id: String, c: Vector2, size: float, rot := 0.0, tint := Color.WHITE) -> void:
-	var r: Array = SpriteInfo.INFO[id].r
+	var r: Array = info(id).r
 	sprite(ci, id, c, size / maxf(r[2], r[3]), pivot(id, Vector2(0.5, 0.5)), tint, Color.WHITE, rot)
 
 

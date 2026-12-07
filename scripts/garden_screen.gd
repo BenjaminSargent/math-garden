@@ -63,6 +63,7 @@ var _gear_hold: Tween
 var _overlay: Control
 var _update_btn: Button
 var _cat: CatView
+var _wardrobe_tab := "head"
 var _plan_btn: Button
 var _plan_until := -10.0
 var _plan_pts: Array = []
@@ -742,13 +743,19 @@ func _open_wardrobe(greet := true) -> void:
 	right.add_theme_constant_override("separation", 10)
 	cols.add_child(right)
 	right.add_child(Game.label("Biscuit's Things", 40, Color("#e0609f"), Color.WHITE))
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	right.add_child(tabs)
+	for tab: Dictionary in Cat.TABS:
+		tabs.add_child(_wardrobe_tab_button(tab))
 	var grid := GridContainer.new()
 	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	right.add_child(grid)
 	for r: Dictionary in Cat.REWARDS:
-		grid.add_child(_reward_tile(r, big))
+		if r.get("slot", "tool") == _wardrobe_tab:
+			grid.add_child(_reward_tile(r, big))
 	var close := Game.button("Close", Color("#8fa3b3"), 28, Vector2(180, 60))
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close.pressed.connect(func() -> void:
@@ -764,6 +771,38 @@ func _open_wardrobe(greet := true) -> void:
 	await get_tree().process_frame
 	if is_instance_valid(card):
 		card.position = (size - card.size) / 2.0
+
+
+## One tab of the wardrobe (Hats, Bows, Glasses...).
+func _wardrobe_tab_button(tab: Dictionary) -> Button:
+	var on: bool = tab.slot == _wardrobe_tab
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(90, 84)
+	b.focus_mode = Control.FOCUS_NONE
+	var st := Game.style(Color("#ffe3f1") if on else Color.WHITE, 18, 4 if on else 3,
+		Color("#ff8cc6") if on else Color("#e6c79c"))
+	for k in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(k, st)
+	var icon_id: String = tab.icon
+	var icon := Doodle.make(func(ci: Control, tt: float) -> void:
+		Cat.reward_icon(ci, icon_id, Vector2(ci.size.x / 2, 28), 0.52, tt if on else 0.0))
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(icon)
+	var l := Game.label(tab.name, 15,
+		Color("#c2407f") if on else Color("#6b4226"), Color.WHITE)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Game.place(l, Control.PRESET_BOTTOM_WIDE, Vector2(0, -30), Vector2(0, 26))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(l)
+	b.pressed.connect(func() -> void:
+		if on:
+			return
+		Game.play("tap")
+		_wardrobe_tab = tab.slot
+		Game.say(tab.name)
+		_open_wardrobe(false))
+	return b
 
 
 func _reward_tile(r: Dictionary, big: CatView) -> Button:
@@ -782,7 +821,7 @@ func _reward_tile(r: Dictionary, big: CatView) -> Button:
 		if not have:
 			Art.icon(ci, "lock", c, 46)
 			return
-		var sc: float = {"hat": 0.78, "crown": 0.95, "wheelbarrow": 0.95, "scarf": 1.1}.get(id, 1.0)
+		var sc: float = {"hat": 0.78, "crown": 0.95, "wheelbarrow": 0.95, "scarf": 1.1}.get(r.get("base", id), 1.0)
 		Cat.reward_icon(ci, id, c, sc, tt)
 		if worn:
 			Art.circle(ci, Vector2(ci.size.x - 18, 16), 11, Color("#00b894"))

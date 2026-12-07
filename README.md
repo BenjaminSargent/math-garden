@@ -66,7 +66,7 @@ It recolors her tail and ears pink and saves the frames plus `anchors.json`; cop
 printed head positions into `FRAME_TOP` / `FRAME_BOTTOM` in `scripts/cat.gd` if they changed.
 
 Every correct problem counts toward Biscuit's level (12, 30, 54, 84, 120, 162, 210, 264,
-324, 390 problems). Each level brings one reward, celebrated on the end-of-round card:
+324, 390 problems, then every 30 more up to 1200 for level 38). Each level brings one reward, celebrated on the end-of-round card:
 
 | Level | Reward | What it does |
 |---|---|---|
@@ -80,9 +80,19 @@ Every correct problem counts toward Biscuit's level (12, 30, 54, 84, 120, 162, 2
 | 9 | Flower Brush | tool: drag a finger to paint rows of flowers |
 | 10 | Rain Boots | wear it |
 | 11 | Gold Medal | wear it |
+| 12-38 | 27 more things to wear | hair bows (5 colors), daisy, sunflower and rose clips, fairy wings (4 colors), heart sunglasses (pink, red), star sunglasses (blue, gold), scarves, rain boots and ribbon hats in new colors |
 
-New things go straight on. In Biscuit's Things she can tap to swap them (one per head,
-neck, face, feet). The levels and rewards live in `scripts/cat.gd`.
+New things go straight on. In Biscuit's Things she can tap to swap them; tabs sort them
+into Hats, Bows, Glasses, Scarves, Boots, Wings and Tools (one of each worn at a time).
+The levels and rewards live in `scripts/cat.gd`.
+
+How her things are fitted: `tools/biscuit_layers.gd` measures her collar in every frame
+and saves a skin-only layer, drawn back over scarves and medals so her chin and hands stay
+in front. Her ears are redrawn over hats, the top of her head over the back of the crown,
+and her hair over the arms of glasses; wings go behind her. Color versions come from
+`tools/make_wear_art.gd`, which splits each thing's main color into a grey layer the game
+colors in (and draws the bow, heart sunglasses and wings pixel by pixel). To check them all,
+run `Godot --path . --script res://tools/wear_sheet.gd` and look in `build/wear/`.
 
 ## Adaptive difficulty (behind the scenes)
 Each skill (×, +, −) keeps her last 10-20 first-try answers. At 95%+ right it steps up a

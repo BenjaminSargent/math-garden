@@ -82,8 +82,23 @@ func _check_adaptive() -> void:
 	print("adaptive checks done")
 	# Biscuit's levels and rewards.
 	_expect(Cat.level_for(0) == 1 and Cat.level_for(12) == 2 and Cat.level_for(29) == 2, "cat levels")
-	_expect(Cat.level_for(390) == Cat.LEVEL_AT.size() and Cat.next_level_at(Cat.LEVEL_AT.size()) == -1, "top level")
+	_expect(Cat.level_for(Cat.LEVEL_AT[-1]) == Cat.LEVEL_AT.size() and Cat.next_level_at(Cat.LEVEL_AT.size()) == -1, "top level")
 	_expect(Cat.REWARDS.size() == Cat.LEVEL_AT.size() - 1, "one reward per level")
+	var ids := {}
+	var slots := {}
+	for tab: Dictionary in Cat.TABS:
+		slots[tab.slot] = 0
+	for r: Dictionary in Cat.REWARDS:
+		_expect(not ids.has(r.id), "reward ids differ: " + r.id)
+		ids[r.id] = true
+		var slot: String = r.get("slot", "tool")
+		_expect(slots.has(slot), "reward has a tab: " + r.id)
+		slots[slot] = int(slots.get(slot, 0)) + 1
+		if r.kind == "wear":
+			var art: String = r.get("art", r.id)
+			_expect(not Art.info(art).is_empty() and Art.tex(art) != null, "reward art: " + r.id)
+	for k: String in slots:
+		_expect(int(slots[k]) <= 10, "tab fits: " + k)
 	Game.data = Game.default_data()
 	Game.data.solved = 30
 	var got := Game.cat_new_rewards()
@@ -329,6 +344,18 @@ func _tour() -> void:
 	g._open_wardrobe(false)
 	await _wait(0.8)
 	await _shot("16_wardrobe_hat")
+	Game.data.solved = 1200
+	Game.data.cat.wear = {"head": "hat_purple", "hair": "bow_pink", "face": "hearts_pink",
+		"neck": "scarf_mint", "feet": "boots_purple", "back": "wings_blue"}
+	g._wardrobe_tab = "hair"
+	g._open_wardrobe(false)
+	await _wait(0.8)
+	await _shot("17_wardrobe_bows")
+	g._wardrobe_tab = "back"
+	g._open_wardrobe(false)
+	await _wait(0.8)
+	await _shot("17_wardrobe_wings")
+	g._wardrobe_tab = "head"
 	g._close_overlay()
 	await _paint_by_number()
 

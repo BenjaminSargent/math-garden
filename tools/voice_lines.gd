@@ -88,6 +88,8 @@ func _initialize() -> void:
 	for r in Cat.REWARDS:
 		add.call(r.name)
 		add.call(r.says)
+	for tab in Cat.TABS:
+		add.call(tab.name)
 
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
 	var f := FileAccess.open("res://build/voice_lines.json", FileAccess.WRITE)

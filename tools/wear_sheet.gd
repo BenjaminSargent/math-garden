@@ -3,9 +3,12 @@ extends SceneTree
 ## Godot --path . --script res://tools/wear_sheet.gd  (writes build/wear/*.png)
 
 const OUTFITS := [
-	{}, {"head": "hat"}, {"head": "crown"}, {"neck": "scarf"}, {"neck": "medal"},
-	{"face": "glasses"}, {"feet": "boots"},
-	{"head": "hat", "neck": "scarf", "face": "glasses", "feet": "boots"},
+	{"head": "hat_blue", "hair": "bow_pink"}, {"head": "crown", "back": "wings_pink"},
+	{"neck": "scarf_pink", "face": "hearts_pink"}, {"neck": "scarf_mint", "feet": "boots_purple"},
+	{"hair": "clip_daisy", "face": "glasses_blue", "back": "wings_blue"},
+	{"hair": "clip_sunflower", "feet": "boots_pink", "head": "hat_yellow", "neck": "scarf_yellow"},
+	{"hair": "clip_rose", "face": "hearts_red", "feet": "boots_red", "back": "wings_gold"},
+	{"head": "hat_purple", "neck": "scarf_purple", "hair": "bow_purple", "face": "glasses_gold", "back": "wings_purple"},
 ]
 
 class Sheet extends Control:
