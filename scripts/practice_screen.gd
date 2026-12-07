@@ -27,6 +27,12 @@ var _progress: Doodle
 var _help: Button
 var _cat: CatView
 var streak := 0  # right on the first try, in a row
+var _story: Label
+var _story_help := false  # the picture is showing for a story problem
+var _wrong: Array = []  # wrong answers picked on this problem
+var _shown_at := 0.0
+var _round_start := 0.0
+var _results: Array = []  # per problem: {p, ok}
 
 
 func _ready() -> void:
@@ -41,6 +47,8 @@ func start(round_mode: String) -> void:
 	first_try_count = 0
 	seeds_earned = 0
 	streak = 0
+	_results = []
+	_round_start = t
 	_show_current()
 
 
@@ -104,11 +112,21 @@ func _build() -> void:
 	_visual.count_done.connect(_on_count_done)
 	add_child(_visual)
 
+	# A story problem's words, big in the middle of the card until she asks for the picture.
+	_story = Game.label("", 40, Color("#3b2a20"), Color(1, 1, 1, 0))
+	_story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_story.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_story.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_story)
+
 	_help = Game.button("Help me count", Color("#ffb627"), 26, Vector2(0, 56))
 	Game.place(_help, Control.PRESET_BOTTOM_LEFT, Vector2(36, -232), Vector2(230, 56))
 	_help.pressed.connect(func() -> void:
 		Game.play("tap")
-		_visual.start_count())
+		if _is_story() and not _story_help:
+			_show_story_picture()
+		else:
+			_visual.start_count())
 	add_child(_help)
 
 	_answers = HBoxContainer.new()
@@ -155,9 +173,27 @@ func _show_current() -> void:
 	var p: Dictionary = problems[index]
 	tries = 0
 	busy = false
-	_question.text = p.text + " = ?"
-	_words.text = p.words
+	_wrong = []
+	_shown_at = t
+	_story_help = false
 	_visual.show_problem(p)
+	if p.has("story"):
+		_question.text = "Story Problem"
+		_question.add_theme_font_size_override("font_size", 60)
+		_words.text = ""
+		_visual.visible = false
+		_help.text = "Show me"
+		_place_story(false)
+		_story.text = p.story
+		_story.visible = true
+	else:
+		_question.text = p.text + " = ?"
+		_question.add_theme_font_size_override("font_size", 76)
+		_words.text = p.words
+		_visual.visible = true
+		_visual.offset_top = 206
+		_help.text = "Help me count"
+		_story.visible = false
 	_seed_label.text = str(Game.data.seeds)
 	_help.disabled = false
 	for c in _answers.get_children():
@@ -178,13 +214,42 @@ func _show_current() -> void:
 			Game.say(p.say))
 
 
+func _is_story() -> bool:
+	return index < problems.size() and problems[index].has("story")
+
+
+## Story text: big in the card on its own, or small along the top with the picture.
+func _place_story(small: bool) -> void:
+	if small:
+		Game.place(_story, Control.PRESET_TOP_WIDE, Vector2(70, 204), Vector2(-140, 92))
+		_story.add_theme_font_size_override("font_size", 26)
+	else:
+		Game.place(_story, Control.PRESET_TOP_WIDE, Vector2(90, 220), Vector2(-180, 300))
+		_story.add_theme_font_size_override("font_size", 40)
+
+
+## "Show me": the story moves up and the picture for it appears underneath.
+func _show_story_picture() -> void:
+	if _story_help:
+		return
+	_story_help = true
+	_place_story(true)
+	_visual.offset_top = 290
+	_visual.show_problem(problems[index])
+	_visual.visible = true
+	_help.text = "Help me count"
+	_cat.react("think", 1.5)
+	Game.say(Game.CAT_SHOW_ME)
+
+
 func _on_answer(b: Button, value: int) -> void:
 	if busy:
 		return
 	var p: Dictionary = problems[index]
 	if value == p.answer:
 		busy = true
-		Game.record(p, tries == 0)
+		Game.record(p, tries == 0, _wrong, t - _shown_at)
+		_results.append({"p": p, "ok": tries == 0})
 		if tries == 0:
 			first_try_count += 1
 		Game.data.seeds = int(Game.data.seeds) + Game.SEEDS_PER_PROBLEM
@@ -193,6 +258,7 @@ func _on_answer(b: Button, value: int) -> void:
 		Game.boing(_seed_label.get_parent(), 0.3)
 		Game.play("correct")
 		_question.text = "%s = %d" % [p.text, p.answer]
+		_question.add_theme_font_size_override("font_size", 76)
 		b.add_theme_stylebox_override("normal", Game.style(Color("#2ecc71"), 28, 6, Color("#fff4a3")))
 		b.add_theme_stylebox_override("disabled", Game.style(Color("#2ecc71"), 28, 6, Color("#fff4a3")))
 		for other in _answers.get_children():
@@ -211,6 +277,7 @@ func _on_answer(b: Button, value: int) -> void:
 		get_tree().create_timer(2.2).timeout.connect(_next)
 	else:
 		tries += 1
+		_wrong.append(value)
 		Game.play("again")
 		b.disabled = true
 		Game.wobble(b)
@@ -218,7 +285,12 @@ func _on_answer(b: Button, value: int) -> void:
 		_show_praise(Game.COUNT_TOGETHER, Color("#ffffff"), Color("#4c9aff"), 52)
 		_cat.react("encourage", 2.6)
 		Game.say([Game.CAT_TRY[Game.rand().randi_range(0, Game.CAT_TRY.size() - 1)], Game.COUNT_TOGETHER])
-		if not _visual.counting:
+		if _is_story() and not _story_help:
+			get_tree().create_timer(1.5).timeout.connect(func() -> void:
+				if is_inside_tree() and not busy:
+					_show_story_picture()
+					_visual.start_count())
+		elif not _visual.counting:
 			get_tree().create_timer(1.5).timeout.connect(func() -> void:
 				if is_inside_tree() and not busy:
 					_visual.start_count())
@@ -263,6 +335,7 @@ func _finish_round() -> void:
 		Game.data.unlocked.append(unlock)
 	# Difficulty adapts quietly in Game.record(); Biscuit's levels are celebrated.
 	var rewards := Game.cat_new_rewards()
+	Game.log_round(mode, first_try_count, problems.size(), t - _round_start)
 	Game.save_data()
 	_seed_label.text = str(Game.data.seeds)
 	_show_summary(unlock, rewards)
@@ -273,6 +346,7 @@ func _show_summary(unlock: String, rewards: Array) -> void:
 		c.queue_free()
 	_help.visible = false
 	_visual.visible = false
+	_story.visible = false
 	_question.text = ""
 	_words.text = ""
 	Game.play("unlock")
@@ -293,9 +367,35 @@ func _show_summary(unlock: String, rewards: Array) -> void:
 	card.add_child(box)
 
 	box.add_child(Game.label("You grew %d seeds!" % seeds_earned, 48, Color("#ff7a59"), Color.WHITE))
-	if first_try_count == problems.size():
-		box.add_child(Game.label("Every one on the first try!", 30, Color("#2b4a6b"), Color.WHITE))
-	var lines: Array = [Game.line_seeds(seeds_earned)]
+	# How the round went: a gold star for each one right on the first try, a sprout for
+	# each one she got with another go, then the ones to remember.
+	var total := problems.size()
+	box.add_child(Game.label("Every one right on the first try!" if first_try_count == total
+		else "%d out of %d right on the first try" % [first_try_count, total], 30, Color("#2b4a6b"), Color.WHITE))
+	var marks := Doodle.make(func(ci: Control, tt: float) -> void:
+		var gap := 64.0
+		var x0 := ci.size.x / 2 - gap * (_results.size() - 1) / 2
+		for i in _results.size():
+			var c := Vector2(x0 + i * gap, ci.size.y / 2)
+			var pop := clampf((tt - 0.2 - i * 0.12) / 0.3, 0.0, 1.0)
+			if pop <= 0.0:
+				continue
+			if _results[i].ok:
+				Art.icon(ci, "gold_star", c, 48 * pop, sin(tt * 2 + i) * 0.08)
+			else:
+				Art.icon(ci, "sprout", c, 46 * pop), Vector2(420, 60))
+	marks.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(marks)
+	var missed: Array = []
+	for r in _results:
+		if not r.ok:
+			missed.append("%s = %d" % [r.p.text, r.p.answer])
+	if not missed.is_empty():
+		var rem := Game.label("Ones to remember:  " + "    ".join(missed), 26, Color("#9b5de5"), Color.WHITE)
+		rem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rem.custom_minimum_size = Vector2(600, 0)
+		box.add_child(rem)
+	var lines: Array = [Game.line_seeds(seeds_earned), Game.line_first_try(first_try_count, total)]
 	var news := HBoxContainer.new()
 	news.alignment = BoxContainer.ALIGNMENT_CENTER
 	news.add_theme_constant_override("separation", 30)

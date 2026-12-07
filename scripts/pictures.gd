@@ -42,6 +42,29 @@ const NAMES := {
 }
 
 
+const COLOR_NAMES := ["pink", "light pink", "red", "orange", "yellow", "white", "light green",
+	"teal", "blue", "purple", "lavender", "brown"]
+const FLOWER_PLURALS := {
+	"daisy": "daisies", "tulip": "tulips", "sunflower": "sunflowers", "rose": "roses",
+	"bell": "bluebells", "star": "star flowers", "heart": "heart flowers", "rainbow": "rainbow flowers",
+}
+
+
+## "yellow sunflowers": what number n of a paint-by-number picture needs.
+static func number_words(id: String, n: int) -> String:
+	var k: Array = KEYS[id][n - 1]
+	return "%s %s" % [COLOR_NAMES[k[1]], FLOWER_PLURALS.get(k[0], k[0])]
+
+
+## What Biscuit says when a number in the key is tapped, or a flower is on the wrong number.
+static func line_number(id: String, n: int) -> String:
+	return "Number %d is %s!" % [n, number_words(id, n)]
+
+
+static func line_wrong_number(id: String, n: int) -> String:
+	return "Oops! That's number %d. It needs %s." % [n, number_words(id, n)]
+
+
 static func is_pbn(id: String) -> bool:
 	return KEYS.has(id)
 

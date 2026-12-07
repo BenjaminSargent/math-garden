@@ -42,16 +42,30 @@ func _initialize() -> void:
 		add.call(G.line_unlocked_item(G.NICE_NAMES[id]))
 	for n in range(1, 13):
 		add.call(G.line_locked_table(n))
-	for id in Pictures.ORDER:
+	for id in Pictures.ORDER + Pictures.PBN_ORDER:
 		var nm: String = Pictures.NAMES[id]
-		add.call(G.line_picture_start(nm))
+		if Pictures.is_pbn(id):
+			add.call(G.line_pbn_start(nm))
+		else:
+			add.call(G.line_picture_start(nm))
 		add.call(G.line_picture_done(nm))
 		add.call(G.line_picture_unlocked(nm))
+	# Paint by number: "Number 2 is yellow sunflowers!" is said in pieces.
+	for id in Pictures.PBN_ORDER:
+		for n in range(1, Pictures.KEYS[id].size() + 1):
+			add_pieces.call(Pictures.line_number(id, n))
+			add_pieces.call(Pictures.line_wrong_number(id, n))
+	# Story problems are said in pieces too (the words between the numbers).
+	for op in G.STORIES:
+		for i in G.STORIES[op].size():
+			add_pieces.call(G.story_line(op, i, 2, 3))
+	for r in range(0, G.PROBLEMS_PER_ROUND + 1):
+		add.call(G.line_first_try(r, G.PROBLEMS_PER_ROUND))
 	for t in [G.SAMPLE_LINE, G.COUNT_TOGETHER, G.SO_WHAT, G.OUT_OF_SEEDS]:
 		add.call(t)
 	# Biscuit the cat.
 	for t in [G.CAT_HELLO, G.CAT_TAP_ME, G.CAT_MY_THINGS, G.CAT_LOCKED, G.CAT_LEVEL_UP, G.CAT_PLAN,
-			G.CAT_PICTURE_DONE]:
+			G.CAT_PICTURE_DONE, G.CAT_STORY_LOCKED, G.CAT_SHOW_ME]:
 		add.call(t)
 	for list in [G.CAT_MENU, G.CAT_TRY, G.CAT_PLANT, G.CAT_STREAK.values()]:
 		for t in list:

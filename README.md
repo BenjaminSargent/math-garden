@@ -27,6 +27,13 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
   - **Busy Bees (+)**: bees in ten-frames; the second group flies in and we count on.
   - **Bunny Snacks (−)**: the bunny eats some carrots; count what's left.
   - **Garden Mix**, or one times table at a time (each shows 0-3 stars).
+  - **Story Time**: a round of story problems ("Biscuit plants 4 rows of tulips. Each row
+    has 6 tulips. How many tulips does she plant?"). The picture stays hidden until she taps
+    **Show me** or gets one wrong. Locked until she's ready (× up to 10 with ×2, ×5, ×10, or
+    + and − up to 20). Once she's ready, regular rounds also mix in 1-3 stories, more as she
+    gets them right.
+- At the end of a round she sees how many she got right on the first try (a star for each,
+  a sprout for ones that took another go) and the ones to remember.
 - A round is 6 problems: 3 seeds each, plus 4 bonus seeds and a new flower or
   decoration for finishing (16 to collect). A picture takes roughly 1-3 rounds of seeds.
 - A wrong answer never scolds: the button wobbles and the picture counts it out with her.
@@ -79,7 +86,15 @@ The numbers live at the top of `scripts/game.gd` (`ADAPT_*`, `MUL_LADDER`, `RANG
 ## Grown-up settings
 Press and **hold** the gear on the garden screen. Turn automatic difficulty off to pick
 times tables and ranges yourself; turn read-aloud and sounds on or off, and "Try it" to hear the voice; rename the Free
-Garden; see her current level, accuracy and tricky facts; or reset.
+Garden; choose when story problems come up; see her current level, accuracy and tricky facts; or reset.
+
+**Progress report** (button at the top of Grown-up settings): this week's practice (days,
+problems, first-try %, minutes), a 14-day chart, each skill's level and accuracy, a
+times-table map (which facts she knows, is learning, or keeps missing), adding and taking
+away by size and crossing ten, the facts she finds hardest with the wrong answers she picked
+and what they suggest (added instead of multiplying, one group too few, off by one...), and
+her recent rounds. **Share** sends a text copy through the iPad's share menu (Messages, Mail)
+or copies it. It all lives in the game's save on that device.
 
 ## Re-recording the voice
 The clips live in `assets/voice/` (one small OGG per line). After changing any spoken
@@ -138,5 +153,5 @@ color. To bring in new or redone sprites, put the PNGs (named by id, e.g. `daisy
 - `scripts/pictures.gd`: the coloring-book and paint-by-number pictures (add your own: a list of
   shapes and colors; a paint-by-number picture also has a key of [flower, color] per number).
 - `scripts/garden_screen.gd`, `practice_menu.gd`, `practice_screen.gd`,
-  `problem_visual.gd`, `settings_screen.gd`, `main.gd`.
+  `problem_visual.gd`, `settings_screen.gd`, `report_screen.gd` (the progress report), `main.gd`.
 - Tuning (seeds per round, problems per round, unlock order) is at the top of `game.gd`.

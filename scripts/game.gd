@@ -16,6 +16,8 @@ const TABLE_ORDER := [2, 10, 5, 3, 4, 6, 8, 7, 9]
 ## at least ADAPT_MIN of them, 95%+ right steps that skill up a notch and under 80%
 ## steps it down. The record is then cleared so it never jumps twice in a row.
 const ADAPT_WINDOW := 20
+## How many answers the grown-ups' report keeps (oldest drop off).
+const LOG_MAX := 3000
 const ADAPT_MIN := 10
 const ADAPT_UP := 0.95
 const ADAPT_DOWN := 0.80
@@ -98,7 +100,13 @@ func default_data() -> Dictionary:
 			"mul": {"level": 0, "recent": []},
 			"add": {"level": 2, "recent": []},
 			"sub": {"level": 2, "recent": []},
+			"story": {"level": 0, "recent": []},  # story problems: first-try results only
 		},
+		# For the grown-ups' report: every answer and every round, newest last.
+		# log: {d: unix time, k: problem key, ok: right first try, w: wrong picks, s: seconds,
+		# st: story problem}. rounds_log: {d, m: mode, r: right first try, n: problems, s: seconds}.
+		"log": [],
+		"rounds_log": [],
 		"missed": [],
 		# Biscuit the cat: met = she's said hello; level = last level celebrated;
 		# wear = what she has on, by slot (head, neck, face, feet).
@@ -109,6 +117,7 @@ func default_data() -> Dictionary:
 			"add_max": 20,
 			"sub_max": 20,
 			"auto_level": true,  # adaptive difficulty
+			"story": "auto",  # story problems: "auto" (once she's ready), "on" or "off"
 			"voice": true,
 			"sound": true,
 			"garden_name": "My Garden",
@@ -139,7 +148,7 @@ func load_data() -> void:
 	# JSON numbers load as floats; counts and tables are used as ints.
 	for k in ["seeds", "rounds", "solved"]:
 		data[k] = int(data[k])
-	for skill in ["mul", "add", "sub"]:
+	for skill in ["mul", "add", "sub", "story"]:
 		if not data.adapt.has(skill):
 			data.adapt[skill] = default_data().adapt[skill]
 		data.adapt[skill].level = int(data.adapt[skill].level)
@@ -284,20 +293,122 @@ func make_round(mode: String) -> Array:
 		"mix":
 			ops = ["mul", "mul", "mul", "add", "add", "sub"]
 			ops.shuffle()
+		"story":
+			var ready := story_ops()
+			if ready.is_empty():
+				ready = ["mul", "add", "sub"]
+			for i in PROBLEMS_PER_ROUND:
+				ops.append(ready[i % ready.size()])
+			ops.shuffle()
 		_:
 			for i in PROBLEMS_PER_ROUND:
 				ops.append(mode)
+	# Which problems are told as a story.
+	var story_at: Array = []
+	if mode == "story":
+		story_at = range(ops.size())
+	else:
+		var want := stories_per_round()
+		var ready := story_ops()
+		var spots: Array = []
+		for i in ops.size():
+			if ready.has(String(ops[i]).split(":")[0].replace("table", "mul")):
+				spots.append(i)
+		spots.shuffle()
+		story_at = spots.slice(0, want)
 	var out: Array = []
 	var seen := {}
-	for op in ops:
+	for i in ops.size():
+		var op: String = ops[i]
 		var p: Dictionary = {}
-		for attempt in 12:  # avoid repeating a problem inside one round
+		for attempt in 16:  # avoid repeats inside one round; stories need numbers of 2+
 			p = make_problem(op)
-			if not seen.has(p.key):
-				break
+			if seen.has(p.key):
+				continue
+			if story_at.has(i) and not _storyable(p):
+				continue
+			break
+		if story_at.has(i) and _storyable(p):
+			make_story(p)
 		seen[p.key] = true
 		out.append(p)
 	return out
+
+
+# ---------------------------------------------------------------- story problems
+
+## Story problems: the same facts told as a little garden story. The picture stays hidden
+## until she asks for it ("Show me"), so she has to work out what the story is asking.
+const STORIES := {
+	"mul": [
+		"Biscuit plants %d rows of tulips. Each row has %d tulips. How many tulips does she plant?",
+		"There are %d flower pots. Each pot has %d daisies. How many daisies are there in all?",
+		"Biscuit makes %d bunches of roses. Each bunch has %d roses. How many roses is that?",
+		"The garden has %d rows of sunflowers, with %d sunflowers in each row. How many sunflowers are there?",
+	],
+	"add": [
+		"%d bees are buzzing by the roses. Then %d more bees fly in. How many bees are there now?",
+		"Biscuit counts %d bees in the morning and %d bees in the afternoon. How many bees did she count in all?",
+		"There are %d bees in the hive and %d bees out in the garden. How many bees are there altogether?",
+	],
+	"sub": [
+		"Biscuit grows %d carrots. The bunny eats %d of them. How many carrots are left?",
+		"There are %d carrots in the basket. Biscuit gives %d to the bunny. How many carrots are still in the basket?",
+		"The bunny finds %d carrots and munches %d for lunch. How many carrots does the bunny have left?",
+	],
+}
+## The skill level each kind of problem must reach before stories start (auto mode).
+const STORY_FROM := {"mul": 2, "add": 2, "sub": 2}
+
+
+## Kinds of problem (mul, add, sub) that can be told as stories right now.
+func story_ops() -> Array:
+	var mode: String = data.settings.get("story", "auto")
+	if mode == "off":
+		return []
+	var out: Array = []
+	for op in ["mul", "add", "sub"]:
+		if mode == "on" or int(data.adapt[op].level) >= STORY_FROM[op]:
+			out.append(op)
+	return out
+
+
+func stories_ready() -> bool:
+	return not story_ops().is_empty()
+
+
+## How many problems in a normal round are stories: more as she gets good at them.
+func stories_per_round() -> int:
+	if not stories_ready():
+		return 0
+	var recent: Array = data.adapt.story.recent
+	var acc := float(recent.count(true)) / maxi(1, recent.size())
+	if recent.size() >= 10 and acc >= 0.9:
+		return 3
+	if recent.size() >= 5 and acc >= 0.8:
+		return 2
+	return 1
+
+
+static func _storyable(p: Dictionary) -> bool:
+	match p.op:
+		"mul": return int(p.rows) >= 2 and int(p.cols) >= 2
+		"add": return int(p.a) >= 2 and int(p.b) >= 2
+		"sub": return int(p.a) >= 3 and int(p.b) >= 2
+	return false
+
+
+static func story_line(op: String, variant: int, a: int, b: int) -> String:
+	return STORIES[op][variant % STORIES[op].size()] % [a, b]
+
+
+## Turns a problem into a story problem (same numbers and answer).
+func make_story(p: Dictionary) -> void:
+	var v := _rng.randi_range(0, STORIES[p.op].size() - 1)
+	var a: int = p.rows if p.op == "mul" else p.a
+	var b: int = p.cols if p.op == "mul" else p.b
+	p.story = story_line(p.op, v, a, b)
+	p.say = p.story
 
 
 func make_problem(op: String) -> Dictionary:
@@ -439,7 +550,17 @@ func _choices(p: Dictionary) -> Array:
 
 
 ## Call once per problem with whether she got it on the first try.
-func record(p: Dictionary, first_try: bool) -> void:
+## wrong: the wrong answers she picked first; secs: how long it took.
+func record(p: Dictionary, first_try: bool, wrong: Array = [], secs := 0.0) -> void:
+	var entry := {"d": int(Time.get_unix_time_from_system()), "k": p.key, "ok": first_try,
+		"s": snappedf(secs, 0.1)}
+	if not wrong.is_empty():
+		entry.w = wrong.duplicate()
+	if p.has("story"):
+		entry.st = true
+	data.log.append(entry)
+	while data.log.size() > LOG_MAX:
+		data.log.pop_front()
 	var key: String = p.key
 	var st: Dictionary = data.stats.get(key, {"right": 0, "wrong": 0, "streak": 0})
 	if first_try:
@@ -455,7 +576,22 @@ func record(p: Dictionary, first_try: bool) -> void:
 			data.missed.pop_front()
 	data.stats[key] = st
 	data.solved = int(data.solved) + 1
-	_adapt(p.op, first_try)
+	if p.has("story"):
+		# Stories are harder: they set how many stories come up, not the skill level.
+		var recent: Array = data.adapt.story.recent
+		recent.append(first_try)
+		while recent.size() > ADAPT_WINDOW:
+			recent.pop_front()
+	else:
+		_adapt(p.op, first_try)
+
+
+## Call when a round ends, for the grown-ups' report.
+func log_round(mode: String, right: int, n: int, secs: float) -> void:
+	data.rounds_log.append({"d": int(Time.get_unix_time_from_system()), "m": mode, "r": right,
+		"n": n, "s": roundi(secs)})
+	while data.rounds_log.size() > 400:
+		data.rounds_log.pop_front()
 
 
 func _adapt(skill: String, first_try: bool) -> void:
@@ -639,6 +775,8 @@ const CAT_LOCKED := "Keep growing seeds to unlock this one!"
 const CAT_LEVEL_UP := "Level up!"
 const CAT_PLAN := "Plant flowers where the sparkles are!"
 const CAT_PICTURE_DONE := "We did it! High five!"
+const CAT_STORY_LOCKED := "Keep growing seeds to unlock story problems!"
+const CAT_SHOW_ME := "Here's a picture to help!"
 const CAT_MENU := ["What shall we grow today?", "Let's grow some seeds!", "Pick a game, and I'll help you!"]
 const CAT_TRY := ["Good try!", "That's okay!", "Oops! No worries."]
 const CAT_STREAK := {3: "You're on a roll!", 6: "Six in a row! You're a superstar!"}
@@ -663,6 +801,12 @@ static func line_answer(p: Dictionary) -> String:
 		"mul": return "%d times %d equals %d!" % [p.rows, p.cols, p.answer]
 		"add": return "%d plus %d equals %d!" % [p.a, p.b, p.answer]
 		_: return "%d minus %d equals %d!" % [p.a, p.b, p.answer]
+
+
+static func line_first_try(right: int, n: int) -> String:
+	if right == n:
+		return "You got all %d right on the first try!" % n
+	return "You got %d out of %d right on the first try!" % [right, n]
 
 
 static func line_start_at(n: int) -> String:

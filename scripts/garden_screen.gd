@@ -1180,20 +1180,6 @@ func _plant_bunch(p: Vector2) -> void:
 
 # ------------------------------------------------------------------ paint by number
 
-const COLOR_NAMES := ["pink", "light pink", "red", "orange", "yellow", "white", "light green",
-	"teal", "blue", "purple", "lavender", "brown"]
-const FLOWER_PLURALS := {
-	"daisy": "daisies", "tulip": "tulips", "sunflower": "sunflowers", "rose": "roses",
-	"bell": "bluebells", "star": "star flowers", "heart": "heart flowers", "rainbow": "rainbow flowers",
-}
-
-
-## "yellow sunflowers": what number n of this picture needs.
-func _number_words(n: int) -> String:
-	var k: Array = Pictures.KEYS[Game.data.page][n - 1]
-	return "%s %s" % [COLOR_NAMES[k[1]], FLOWER_PLURALS.get(k[0], k[0])]
-
-
 ## The key above the picture: [Rect2, number] for each chip.
 func _key_chips() -> Array:
 	var keys: Array = Pictures.KEYS.get(Game.data.page, [])
@@ -1245,7 +1231,7 @@ func _pick_number(n: int) -> void:
 		flower_kind = k[0]
 	petal_i = k[1]
 	_select_tool("flower")
-	_cat.speak("Number %d is %s!" % [n, _number_words(n)], 2.5, true)
+	_cat.speak(Pictures.line_number(Game.data.page, n), 2.5, true)
 
 
 ## Says so (now and then) when a flower doesn't match the number it's planted on.
@@ -1258,7 +1244,7 @@ func _check_number(it: Dictionary, p: Vector2) -> void:
 		return
 	_last_wrong = t
 	_cat.react("think", 1.5)
-	_cat.speak("Oops! That's number %d. It needs %s." % [n, _number_words(n)], 3.0, true)
+	_cat.speak(Pictures.line_wrong_number(Game.data.page, n), 3.0, true)
 
 
 # ------------------------------------------------------------------ the garden plan

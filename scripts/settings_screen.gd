@@ -2,6 +2,7 @@ extends Control
 ## Grown-ups' page: what to practise, read-aloud, garden name, progress, reset.
 
 signal done
+signal report
 
 var _reset_armed := false
 var _level_controls: Array = []  # greyed out while difficulty is automatic
@@ -39,6 +40,12 @@ func _ready() -> void:
 	ver.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ver.custom_minimum_size = Vector2(150, 0)
 	top.add_child(ver)
+	var rep := Game.button("Progress report", Color("#4c9aff"), 26, Vector2(230, 64))
+	rep.pressed.connect(func() -> void:
+		Game.save_data()
+		Game.play("tap")
+		report.emit())
+	top.add_child(rep)
 	var back := Game.button("Done", Color("#59b84f"), 30, Vector2(160, 64))
 	back.pressed.connect(func() -> void:
 		Game.save_data()
@@ -97,6 +104,20 @@ func _ready() -> void:
 	box.add_child(_choice(Game.RANGE_LADDER, int(Game.data.settings.get("sub_max", 20)), func(v: int) -> void:
 		Game.data.settings.sub_max = v, true))
 	_set_levels_locked(bool(Game.data.settings.auto_level))
+
+	box.add_child(_heading("Story problems"))
+	var story_row := HBoxContainer.new()
+	story_row.add_theme_constant_override("separation", 10)
+	box.add_child(story_row)
+	var sgroup := ButtonGroup.new()
+	for spec in [["auto", "When she's ready"], ["on", "Always"], ["off", "Off"]]:
+		var val: String = spec[0]
+		var sb := _toggle(spec[1], Game.data.settings.get("story", "auto") == val, func(on: bool) -> void:
+			if on:
+				Game.data.settings.story = val, Vector2(230 if val == "auto" else 130, 56))
+		sb.button_group = sgroup
+		story_row.add_child(sb)
+	box.add_child(_note("Story problems tell a fact as a little garden story (\"Biscuit plants 4 rows of tulips...\"). The picture stays hidden until she taps Show me, or gets one wrong. When she's ready means once she reaches × up to 10 with ×2, ×5, ×10, or + and − up to 20: one story per round at first, then two or three as she gets them right. Story Time on the menu is a whole round of them."))
 
 	box.add_child(_heading("Options"))
 	var opts := HBoxContainer.new()

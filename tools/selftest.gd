@@ -239,6 +239,27 @@ func _tour() -> void:
 	await _wait(1.0)
 	await _shot("12_round_done")
 
+	_expect(Game.data.log.size() == Game.PROBLEMS_PER_ROUND, "every answer logged")
+	_expect(Game.data.log[0].has("w") and not Game.data.log[0].ok, "wrong pick logged")
+	_expect(Game.data.rounds_log.size() == 1 and int(Game.data.rounds_log[0].r) == 5, "round logged")
+
+	# Story problems: words first, the picture after "Show me".
+	Game.data.settings.story = "on"
+	main.show_practice("story")
+	ps = main.current
+	await _wait(0.6)
+	_expect(ps.problems.all(func(q: Dictionary) -> bool: return q.has("story")), "story round is all stories")
+	_expect(not ps._visual.visible, "story picture hidden at first")
+	await _shot("12b_story")
+	ps._help.emit_signal("pressed")
+	await _wait(ps._visual.intro_length() + 0.4)
+	_expect(ps._visual.visible, "Show me shows the picture")
+	await _shot("12c_story_help")
+	Game.data.settings.story = "auto"
+	var RS = load("res://scripts/report_screen.gd")
+	_expect(RS.slip("mul:7:8", 15) == "added instead of multiplying", "slip: added")
+	_expect(RS.slip("mul:7:8", 49) == "one group too few", "slip: group")
+	_expect(RS.slip("sub:13:5", 18) == "added instead of taking away", "slip: sub")
 	main.show_settings()
 	await _wait(0.5)
 	await _shot("13_settings")
@@ -341,3 +362,13 @@ func _paint_by_number() -> void:
 	await _wait(0.5)
 	await _shot("23_pbn_picker")
 	g._close_overlay()
+	main.show_report()
+	await _wait(0.6)
+	await _shot("24_report")
+	var sc: ScrollContainer = main.current.get_child(1)
+	sc.scroll_vertical = 700
+	await _wait(0.3)
+	await _shot("25_report_more")
+	sc.scroll_vertical = 1500
+	await _wait(0.3)
+	await _shot("26_report_end")

@@ -6,6 +6,7 @@ const GardenScreen := preload("res://scripts/garden_screen.gd")
 const PracticeMenu := preload("res://scripts/practice_menu.gd")
 const PracticeScreen := preload("res://scripts/practice_screen.gd")
 const SettingsScreen := preload("res://scripts/settings_screen.gd")
+const ReportScreen := preload("res://scripts/report_screen.gd")
 
 var current: Control
 
@@ -54,4 +55,11 @@ func show_practice(mode: String) -> void:
 func show_settings() -> void:
 	var s := SettingsScreen.new()
 	s.done.connect(show_garden)
+	s.report.connect(show_report)
 	_swap(s)
+
+
+func show_report() -> void:
+	var r := ReportScreen.new()
+	r.done.connect(show_settings)
+	_swap(r)

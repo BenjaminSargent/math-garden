@@ -37,13 +37,14 @@ func _build() -> void:
 
 	var cards := HBoxContainer.new()
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards.add_theme_constant_override("separation", 22)
+	cards.add_theme_constant_override("separation", 14)
 	Game.place(cards, Control.PRESET_CENTER_TOP, Vector2(-490, 190), Vector2(980, 280))
 	add_child(cards)
 	cards.add_child(_card("Flower Rows", "×", Color("#ff7a59"), "mul", _icon_mul))
 	cards.add_child(_card("Busy Bees", "+", Color("#f0a500"), "add", _icon_add))
 	cards.add_child(_card("Bunny Snacks", "−", Color("#4c9aff"), "sub", _icon_sub))
 	cards.add_child(_card("Garden Mix", "× + −", Color("#9b5de5"), "mix", _icon_mix))
+	cards.add_child(_card("Story Time", "Aa", Color("#e05297"), "story", _icon_story))
 
 	# Biscuit waves from on top of the last card.
 	var cat := CatView.make(0.85)
@@ -70,7 +71,10 @@ func _build() -> void:
 
 
 func _card(title: String, sign: String, col: Color, mode: String, icon: Callable) -> Button:
-	var b := Game.button("", col, 30, Vector2(230, 280))
+	var locked := mode == "story" and not Game.stories_ready()
+	if locked:
+		col = Color("#9aa5ad")
+	var b := Game.button("", col, 30, Vector2(184, 280))
 	b.add_theme_stylebox_override("normal", Game.style(col, 34, 6, Color.WHITE))
 	var art := Doodle.make(icon)
 	Game.place(art, Control.PRESET_TOP_WIDE, Vector2(0, 14), Vector2(0, 150))
@@ -79,10 +83,20 @@ func _card(title: String, sign: String, col: Color, mode: String, icon: Callable
 	Game.place(s, Control.PRESET_BOTTOM_WIDE, Vector2(0, -118), Vector2(0, 54))
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(s)
-	var l := Game.label(title, 30, Color.WHITE, col.darkened(0.45))
+	var l := Game.label(title, 27, Color.WHITE, col.darkened(0.45))
 	Game.place(l, Control.PRESET_BOTTOM_WIDE, Vector2(0, -64), Vector2(0, 48))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(l)
+	if locked:
+		var lock := Doodle.make(func(ci: Control, _tt: float) -> void: _lock(ci, Vector2(ci.size.x - 26, 26)))
+		lock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(lock)
+		b.pressed.connect(func() -> void:
+			Game.play("again")
+			Game.wobble(b)
+			Game.say(Game.CAT_STORY_LOCKED))
+		return b
 	b.pressed.connect(func() -> void:
 		Game.play("tap")
 		start_round.emit(mode))
@@ -152,3 +166,22 @@ func _icon_mix(ci: Control, tt: float) -> void:
 	Art.flower(ci, "tulip", c + Vector2(-50, 60), 1.0, Color("#ff5d8f"), Color("#ffd23f"), 1.0, sin(tt * 2) * 0.06)
 	Art.bee(ci, c + Vector2(30, -30) + Vector2(sin(tt * 2) * 6, 0), 1.3, Color("#ffd23f"), tt)
 	Art.carrot(ci, c + Vector2(50, 30), 1.2)
+
+
+func _icon_story(ci: Control, tt: float) -> void:
+	var c := ci.size / 2 + Vector2(0, 20)
+	# An open storybook with a flower and a bee popping out.
+	var page := Color("#fffaf0")
+	var edge := Color("#8a5a44")
+	for side in [-1, 1]:
+		var pts := PackedVector2Array([c + Vector2(0, -34), c + Vector2(side * 66, -44),
+			c + Vector2(side * 66, 30), c + Vector2(0, 40)])
+		ci.draw_colored_polygon(pts, page)
+		var outline := pts.duplicate()
+		outline.append(pts[0])
+		ci.draw_polyline(outline, edge, 3.0)
+		for k in 3:
+			var y := -22 + k * 16
+			ci.draw_line(c + Vector2(side * 12, y), c + Vector2(side * 54, y - 6), Color(0.55, 0.4, 0.3, 0.5), 2.0)
+	Art.flower(ci, "tulip", c + Vector2(-30, -40), 0.42, Color("#ff5d8f"), Color("#ffd23f"), 1.0, sin(tt * 2) * 0.08)
+	Art.bee(ci, c + Vector2(34 + sin(tt * 2) * 6, -66 + cos(tt * 3) * 5), 1.0, Color("#ffd23f"), tt)
