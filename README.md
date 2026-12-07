@@ -28,10 +28,18 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
   voice from the open-source Kokoro TTS model), so it sounds the same on every device.
 
 ## Biscuit
-Biscuit, a cat girl designed by Penny (pink hair and cat ears, red dress, fluffy tail), gardens alongside her. Biscuit narrates every line (her mouth moves
-with the voice), hops for right answers, cheers on streaks, encourages after misses, waves
+Biscuit, a cat girl designed by Penny (pink hair and cat ears, red dress, fluffy tail), gardens alongside her. She is animated pixel art made with
+PixelLab: idle, talk, wave, cheer, happy, encourage and think clips, 9 frames each, in
+`assets/biscuit/`. Her hat, glasses, scarf, medal, boots and tools are drawn on top and
+follow her head as she moves. Biscuit narrates every line (she plays her talking clip
+while the voice speaks), hops for right answers, cheers on streaks, encourages after misses, waves
 from the menu, compliments the garden now and then, and celebrates finished pictures.
 Tap Biscuit in the garden to open **Biscuit's Things**.
+
+To bring in new PixelLab frames: download the character's ZIP, unzip it, then run
+`Godot --headless --path . --script tools/import_biscuit.gd -- <unzipped folder>`.
+It recolors her tail and ears pink and saves the frames plus `anchors.json`; copy the
+printed head positions into `FRAME_TOP` / `FRAME_BOTTOM` in `scripts/cat.gd` if they changed.
 
 Every correct problem counts toward Biscuit's level (12, 30, 54, 84, 120, 162, 210, 264,
 324, 390 problems). Each level brings one reward, celebrated on the end-of-round card:
@@ -106,9 +114,9 @@ every screen to `build/shots/` (never touches the real save):
 
 ## Files
 - `scripts/game.gd`: save data, problem maker, levels, sounds (made in code), read-aloud.
-- `scripts/art.gd`: all the art, drawn with shapes (no image files).
+- `scripts/art.gd`: the scenery and flowers, drawn with shapes (Biscuit is the only image art).
 - `assets/fonts/Fredoka.ttf`: the rounded font (SIL Open Font License, `assets/fonts/OFL.txt`).
-- `scripts/cat.gd`: Biscuit's drawing, levels and rewards; `scripts/cat_view.gd` puts her on screen.
+- `scripts/cat.gd`: Biscuit's animation, things to wear, levels and rewards; `scripts/cat_view.gd` puts her on screen.
 - `scripts/pictures.gd`: the coloring-book pictures (add your own: a list of shapes and colors).
 - `scripts/garden_screen.gd`, `practice_menu.gd`, `practice_screen.gd`,
   `problem_visual.gd`, `settings_screen.gd`, `main.gd`.

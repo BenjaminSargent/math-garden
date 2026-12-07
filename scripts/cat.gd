@@ -1,15 +1,9 @@
 class_name Cat
 ## Biscuit, the garden cat girl (designed by Penny) who gardens with her and cheers her on.
-## Drawn with shapes like the rest of the art. draw() puts her feet at `feet`;
+## Pixel art from PixelLab; her things to wear are drawn on top. draw() puts her feet at `feet`;
 ## s = 1.0 is about 150 px tall. As she solves problems Biscuit levels up and earns
 ## things to wear and garden tools (the tools really work in the garden).
 
-const HAIR := Color("#ff8cc6")
-const HAIR_DARK := Color("#e0609f")
-const SKIN := Color("#ffe1cf")
-const DRESS := Color("#e8434b")
-const PINK := Color("#ffc2dc")
-const INK := Color("#3a2a2a")
 const EDGE := Color("#8a3a5c")
 
 ## Problems solved to reach each level (level 1 is the start).
@@ -69,10 +63,35 @@ static func reward_level(id: String) -> int:
 
 # ------------------------------------------------------------------ drawing
 
+## Biscuit is pixel art made with PixelLab from Penny's design (tools/import_biscuit.gd
+## brings the frames in). Each frame is SPRITE_SIZE square with her feet at SPRITE_FEET.
+const SPRITE_SIZE := 152
+const SPRITE_FEET := Vector2(75.5, 129)
+## Game units per sprite pixel: makes her the same size as the drawn Biscuit was, so
+## her hat, glasses and tools still line up (eyes 98 units above her feet).
+const UNITS_PER_PIXEL := 1.46
+const ANIM_FPS := {"idle": 7.0, "talk": 10.0, "wave": 10.0, "cheer": 11.0, "happy": 10.0,
+	"encourage": 9.0, "think": 6.0}
+## The top of her ears in every frame (from anchors.json), so things she wears bob with her.
+const FRAME_TOP := {
+	"cheer": [22, 26, 25, 20, 19, 19, 22, 20, 22],
+	"encourage": [22, 21, 23, 26, 29, 29, 29, 29, 27],
+	"happy": [22, 20, 21, 24, 26, 25, 23, 24, 26],
+	"idle": [22, 22, 24, 25, 27, 27, 26, 25, 23],
+	"talk": [22, 22, 21, 23, 26, 26, 25, 24, 23],
+	"think": [22, 23, 25, 23, 21, 21, 21, 22, 24],
+	"wave": [22, 24, 24, 22, 20, 20, 21, 21, 21],
+}
+## Where her feet are, for the clips where she jumps.
+const FRAME_BOTTOM := {
+	"cheer": [129, 129, 129, 127, 121, 117, 122, 128, 129],
+}
+
+static var _tex := {}
+
 ## o: mood (idle, happy, cheer, wave, encourage, think), talk (bool), wear {slot: id},
-## tool (what she holds: trowel, seedbag, brush, can, plan, ""), look (-1..1 eyes sideways).
-## Biscuit is a cat girl, designed by Penny: long pink hair with cat ears, sleepy happy
-## eyes, a red dress, one leg kicked up behind her and a fluffy tail.
+## tool (what she holds: trowel, seedbag, brush, can, plan, ""). Each mood has its own
+## animation; while the voice talks she plays her talking one.
 static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> void:
 	if s < 0.05:
 		return
@@ -80,106 +99,49 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 	var talk: bool = o.get("talk", false)
 	var wear: Dictionary = o.get("wear", {})
 	var held: String = o.get("tool", "")
-	var hop := 0.0
-	if mood == "happy":
-		hop = absf(sin(t * 8.0)) * 9.0
-	elif mood == "cheer":
-		hop = absf(sin(t * 6.0)) * 16.0
-	var o2 := feet + Vector2(0, -hop * s)
-	var P := func(x: float, y: float) -> Vector2: return o2 + Vector2(x, y) * s
-	var bob := sin(t * 2.4) * 1.0
+	var anim := mood if FRAME_TOP.has(mood) else "idle"
+	if anim == "idle" and talk:
+		anim = "talk"
+	var frames := _frames(anim)
+	var i := int(t * ANIM_FPS.get(anim, 9.0)) % frames.size()
+	var px := UNITS_PER_PIXEL * s
 
-	# Shadow stays on the ground while she hops.
-	Art.ellipse(ci, feet + Vector2(4, 2) * s, (34 - hop * 0.8) * s, 8 * s, Color(0, 0, 0, 0.14))
+	# Shadow on the ground, then Penny's Biscuit herself.
+	Art.ellipse(ci, feet + Vector2(4, 2) * s, 30 * s, 7 * s, Color(0, 0, 0, 0.14))
+	ci.draw_texture_rect(frames[i], Rect2(feet - SPRITE_FEET * px, Vector2(SPRITE_SIZE, SPRITE_SIZE) * px), false)
 
-	# Long hair falls behind her.
-	var back_hair := PackedVector2Array([P.call(-30, -112), P.call(-34, -80), P.call(-36, -54),
-		P.call(-28, -46), P.call(-14, -52), P.call(0, -48), P.call(14, -52), P.call(28, -46),
-		P.call(36, -54), P.call(34, -80), P.call(30, -112), P.call(0, -128)])
-	_poly(ci, back_hair, HAIR, s)
-	for x in [-24.0, -8.0, 8.0, 24.0]:
-		Art.line(ci, P.call(x * 0.9, -96), P.call(x * 1.05, -56), Color(HAIR_DARK, 0.45), 2.5 * s)
+	# Her things go on over the picture, following her head as it bobs.
+	var head_dy: float = (FRAME_TOP[anim][i] - FRAME_TOP["idle"][0]) * UNITS_PER_PIXEL
+	var feet_dy: float = 0.0
+	if FRAME_BOTTOM.has(anim):
+		feet_dy = (FRAME_BOTTOM[anim][i] - SPRITE_FEET.y) * UNITS_PER_PIXEL
+	var H := func(x: float, y: float) -> Vector2: return feet + Vector2(x, y + head_dy) * s
+	var P := func(x: float, y: float) -> Vector2: return feet + Vector2(x, y - 10 + head_dy * 0.7) * s
+	var top := func(x: float, y: float) -> Vector2: return feet + Vector2(x, y - 9 + head_dy) * s
 
-	# Fluffy tail with a pom-pom tip.
-	var tail := PackedVector2Array()
-	var swish := sin(t * 2.0) * (1.6 if mood in ["happy", "cheer"] else 1.0)
-	for i in 11:
-		var u := i / 10.0
-		tail.append(P.call(-10 - 24 * u - swish * 5 * u, -42 + 14 * u - 22 * u * u * u + swish * 3 * u))
-	ci.draw_polyline(tail, EDGE, 9 * s, true)
-	ci.draw_polyline(tail, HAIR, 6 * s, true)
-	_blob(ci, tail[10], 9 * s, 9 * s, HAIR, s)
-	Art.circle(ci, tail[10] + Vector2(-3, -3) * s, 3.5 * s, Color(1, 1, 1, 0.35))
-
-	# Legs: one straight, one kicked up behind (it swings a little).
-	var kick := sin(t * 2.6) * 4.0
-	var stand_foot := Vector2(-8, -3)
-	var hip_r := Vector2(7, -38)
-	var knee := Vector2(14, -22 + kick * 0.3)
-	var kick_foot := Vector2(29 + kick * 0.4, -30 - kick)
-	if mood == "cheer" or mood == "happy":
-		knee = Vector2(9, -20)
-		kick_foot = Vector2(8, -4)
-	Art.line(ci, P.call(-7, -38), P.call(stand_foot.x, stand_foot.y), EDGE, 9 * s)
-	Art.line(ci, P.call(-7, -38), P.call(stand_foot.x, stand_foot.y), SKIN, 6 * s)
-	for seg in [[hip_r, knee], [knee, kick_foot]]:
-		Art.line(ci, P.call(seg[0].x, seg[0].y), P.call(seg[1].x, seg[1].y), EDGE, 9 * s)
-	for seg in [[hip_r, knee], [knee, kick_foot]]:
-		Art.line(ci, P.call(seg[0].x, seg[0].y), P.call(seg[1].x, seg[1].y), SKIN, 6 * s)
-	var boots: bool = wear.get("feet", "") == "boots"
-	_shoe(ci, P.call(stand_foot.x, stand_foot.y), s, boots, -1.0)
-	_shoe(ci, P.call(kick_foot.x, kick_foot.y), s, boots, 1.0)
-
-	# Red dress with a twirly scalloped hem.
-	var dress := PackedVector2Array([P.call(-14, -70), P.call(14, -70), P.call(20, -58 + bob * 0.3),
-		P.call(32, -36), P.call(-32, -36), P.call(-20, -58 + bob * 0.3)])
-	_poly(ci, dress, DRESS, s)
-	for i in 7:
-		var x := -27.0 + i * 9.0
-		_blob(ci, P.call(x, -35), 5.2 * s, 4.2 * s, DRESS, s * 0.5)
-	ci.draw_colored_polygon(PackedVector2Array([P.call(-30, -40), P.call(30, -40), P.call(32, -36),
-		P.call(-32, -36)]), DRESS)
-	Art.line(ci, P.call(-30, -41), P.call(30, -41), Color(1, 1, 1, 0.55), 2.2 * s)
-	Art.ellipse(ci, P.call(-8, -60), 4 * s, 7 * s, Color(1, 1, 1, 0.18), 0.3)
-	# White collar.
-	Art.ellipse(ci, P.call(-6, -69), 8 * s, 4 * s, Color.WHITE, 0.25)
-	Art.ellipse(ci, P.call(6, -69), 8 * s, 4 * s, Color.WHITE, -0.25)
-
-	# Things worn round the neck.
+	if wear.get("feet", "") == "boots" and anim != "cheer":
+		_shoe(ci, feet + Vector2(-10, -1 + feet_dy) * s, s, true, -1.0)
+		_shoe(ci, feet + Vector2(9, -1 + feet_dy) * s, s, true, 1.0)
 	match wear.get("neck", ""):
 		"scarf": _scarf(ci, P, s, t)
 		"medal": _medal(ci, P, s)
+	if wear.get("face", "") == "glasses":
+		_glasses(ci, func(x: float, y: float) -> Vector2: return H.call(x * 0.8, y + 4), s * 0.85)
+	match wear.get("head", ""):
+		"hat": _hat(ci, top, s, t)
+		"crown": _crown(ci, top, s, t)
+	# A tool in her hand while her arms are down.
+	if held != "" and anim in ["idle", "talk"]:
+		draw_tool(ci, held, feet + Vector2(42, -50 + head_dy * 0.5) * s, s, t)
 
-	# Arms: where her hands go depends on her mood and what she holds.
-	var left := Vector2(-20, -44)
-	var right := Vector2(20, -44)
-	if held != "":
-		right = Vector2(30, -46)
-	match mood:
-		"wave":
-			left = Vector2(-42 + sin(t * 10.0) * 7, -92)
-		"cheer":
-			left = Vector2(-38, -100)
-			right = Vector2(38, -100)
-		"encourage":
-			left = Vector2(-38, -82 + sin(t * 6.0) * 3)
-		"think":
-			left = Vector2(-6, -80)
-	for arm in [[Vector2(-15, -64), left], [Vector2(15, -64), right]]:
-		var a: Vector2 = P.call(arm[0].x, arm[0].y)
-		var b: Vector2 = P.call(arm[1].x, arm[1].y)
-		Art.line(ci, a, b, EDGE, 9 * s)
-		Art.line(ci, a, b, SKIN, 6 * s)
-	for sh in [-15.0, 15.0]:  # puffy sleeves
-		_blob(ci, P.call(sh, -64), 7 * s, 6 * s, DRESS, s * 0.6)
-	if held != "" and mood != "cheer":
-		draw_tool(ci, held, P.call(right.x, right.y), s, t)
-	for hd in [left, right]:
-		_blob(ci, P.call(hd.x, hd.y), 4.6 * s, 4.6 * s, SKIN, s * 0.6)
-	if mood == "encourage":  # a little thumbs-up
-		_blob(ci, P.call(left.x + 1, left.y - 6), 2 * s, 3.5 * s, SKIN, s * 0.5)
 
-	_head(ci, P, s, t, mood, talk, wear, o.get("look", 0.0))
+static func _frames(anim: String) -> Array:
+	if not _tex.has(anim):
+		var list := []
+		for n in FRAME_TOP[anim].size():
+			list.append(load("res://assets/biscuit/%s_%d.png" % [anim, n]))
+		_tex[anim] = list
+	return _tex[anim]
 
 
 static func _shoe(ci: CanvasItem, p: Vector2, s: float, boots: bool, side: float) -> void:
@@ -193,75 +155,6 @@ static func _shoe(ci: CanvasItem, p: Vector2, s: float, boots: bool, side: float
 		return
 	_blob(ci, p + Vector2(side * 2, 0), 6.5 * s, 4.5 * s, Color("#c2333d"), s * 0.6)
 	Art.circle(ci, p + Vector2(side * 2 - 2, -2) * s, 1.6 * s, Color(1, 1, 1, 0.5))
-
-
-static func _head(ci: CanvasItem, P: Callable, s: float, t: float, mood: String, talk: bool,
-		wear: Dictionary, look: float) -> void:
-	var tilt := 0.0
-	if mood == "think" or mood == "encourage":
-		tilt = 4.0
-	var H := func(x: float, y: float) -> Vector2: return P.call(x + tilt * (y + 98) / -40.0, y)
-	# Cat ears on top of her hair. They twitch now and then.
-	var twitch := 3.0 if fmod(t, 5.3) < 0.15 else 0.0
-	for side in [-1.0, 1.0]:
-		var ear := PackedVector2Array([H.call(side * 30, -118), H.call(side * 8, -130),
-			H.call(side * (30 + twitch), -152)])
-		_poly(ci, ear, HAIR, s)
-		var inner := PackedVector2Array([H.call(side * 25, -122), H.call(side * 13, -129),
-			H.call(side * (26 + twitch), -144)])
-		ci.draw_colored_polygon(inner, PINK)
-	# Hair cap, then her face.
-	_blob(ci, H.call(0, -104), 33 * s, 29 * s, HAIR, s)
-	_blob(ci, H.call(0, -96), 26 * s, 25 * s, SKIN, s)
-	# Middle-parted bangs, like Penny drew them.
-	var bangs := PackedVector2Array([H.call(-31, -100), H.call(-30, -116), H.call(-16, -128),
-		H.call(0, -126), H.call(16, -128), H.call(30, -116), H.call(31, -100), H.call(24, -106),
-		H.call(14, -112), H.call(4, -114), H.call(0, -109), H.call(-4, -114), H.call(-14, -112),
-		H.call(-24, -106)])
-	ci.draw_colored_polygon(bangs, HAIR)
-	Art.line(ci, H.call(0, -126), H.call(0, -111), HAIR_DARK, 2.2 * s)
-	Art.ellipse(ci, H.call(-14, -120), 9 * s, 3.5 * s, Color(1, 1, 1, 0.3), -0.25)
-	# Side locks framing her face.
-	for side in [-1.0, 1.0]:
-		ci.draw_colored_polygon(PackedVector2Array([H.call(side * 31, -104), H.call(side * 24, -102),
-			H.call(side * 25, -78), H.call(side * 32, -72)]), HAIR)
-	for side in [-1.0, 1.0]:
-		Art.circle(ci, H.call(side * 15, -88), 5 * s, Color(PINK, 0.55))
-
-	# Eyes: sleepy and happy, with a little lash.
-	var blink := fmod(t + 0.7, 4.1) < 0.13
-	var happy := mood in ["happy", "cheer"]
-	for side in [-1.0, 1.0]:
-		var e: Vector2 = H.call(side * 11, -98)
-		if happy:
-			ci.draw_arc(e + Vector2(0, 3) * s, 5.5 * s, PI + 0.35, TAU - 0.35, 12, INK, 3 * s, true)
-		elif blink:
-			Art.line(ci, e + Vector2(-5, 0) * s, e + Vector2(5, 0) * s, INK, 2.5 * s)
-		else:
-			var lk := Vector2(look * 2.0, 0) * s
-			Art.ellipse(ci, e + lk + Vector2(0, 1) * s, 4.6 * s, 4.2 * s, INK)
-			Art.circle(ci, e + lk + Vector2(1.5, -0.2) * s, 1.5 * s, Color.WHITE)
-			# Heavy, sleepy lid.
-			ci.draw_colored_polygon(Art.ellipse_pts(e + Vector2(0, -3.5) * s, 6 * s, 3.4 * s), SKIN)
-			Art.line(ci, e + Vector2(-5.5, -1.5) * s, e + Vector2(5.5, -1.5) * s, INK, 2.2 * s)
-			Art.line(ci, e + Vector2(side * 5.5, -1.5) * s, e + Vector2(side * 8, -3.5) * s, INK, 1.8 * s)
-	if wear.get("face", "") == "glasses":
-		_glasses(ci, func(x: float, y: float) -> Vector2: return H.call(x * 0.8, y + 4), s * 0.85)
-
-	# Little nose and a cat smile.
-	Art.circle(ci, H.call(0, -91), 1.3 * s, Color("#e8a08c"))
-	if talk or mood == "cheer":
-		var open := 0.45 + 0.55 * absf(sin(t * 15.0)) if talk else 0.9
-		Art.ellipse(ci, H.call(0, -84), 4.5 * s, 3.8 * s * open + 0.8 * s, Color("#a83b4b"))
-		Art.ellipse(ci, H.call(0, -82.5 + 1.5 * (1.0 - open)), 2.5 * s, 1.5 * s * open, Color("#ff8fa8"))
-	else:
-		var m: Vector2 = H.call(0, -87)
-		ci.draw_arc(m + Vector2(-2.6, 0) * s, 2.6 * s, 0.2, PI - 0.2, 10, INK, 1.8 * s, true)
-		ci.draw_arc(m + Vector2(2.6, 0) * s, 2.6 * s, 0.2, PI - 0.2, 10, INK, 1.8 * s, true)
-
-	match wear.get("head", ""):
-		"hat": _hat(ci, H, s, t)
-		"crown": _crown(ci, H, s, t)
 
 
 ## A filled ellipse with a soft cartoon outline.
