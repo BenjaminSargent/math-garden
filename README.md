@@ -27,8 +27,8 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
 - Problems are read aloud by a recorded voice built into the game ("Isabella", a British
   voice from the open-source Kokoro TTS model), so it sounds the same on every device.
 
-## Biscuit the cat
-Biscuit, an orange tabby, gardens alongside her. Biscuit narrates every line (her mouth moves
+## Biscuit
+Biscuit, a cat girl designed by Penny (pink hair and cat ears, red dress, fluffy tail), gardens alongside her. Biscuit narrates every line (her mouth moves
 with the voice), hops for right answers, cheers on streaks, encourages after misses, waves
 from the menu, compliments the garden now and then, and celebrates finished pictures.
 Tap Biscuit in the garden to open **Biscuit's Things**.

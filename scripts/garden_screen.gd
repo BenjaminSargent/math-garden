@@ -669,7 +669,7 @@ func _open_wardrobe(greet := true) -> void:
 	_overlay.add_child(dim)
 
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", Game.style(Color("#fffaf0"), 36, 6, Color("#f5a54a")))
+	card.add_theme_stylebox_override("panel", Game.style(Color("#fffaf0"), 36, 6, Color("#ff8cc6")))
 	_overlay.add_child(card)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 18)
@@ -684,7 +684,7 @@ func _open_wardrobe(greet := true) -> void:
 	big.bubble_side = 1.0
 	left.add_child(big)
 	var lv := Game.cat_level()
-	left.add_child(Game.label("Biscuit · Level %d" % lv, 30, Color("#d9822b"), Color.WHITE))
+	left.add_child(Game.label("Biscuit · Level %d" % lv, 30, Color("#e0609f"), Color.WHITE))
 	var solved := int(Game.data.solved)
 	var nxt := Cat.next_level_at(lv)
 	var from: int = Cat.LEVEL_AT[lv - 1]
@@ -693,7 +693,7 @@ func _open_wardrobe(greet := true) -> void:
 		var r := Rect2(Vector2(10, 4), Vector2(ci.size.x - 20, 26))
 		ci.draw_style_box(Game.style(Color("#f1e4d0"), 13), r)
 		if frac > 0.03:
-			var f := Game.style(Color("#f5a54a"), 10)
+			var f := Game.style(Color("#ff8cc6"), 10)
 			f.shadow_size = 0
 			ci.draw_style_box(f, Rect2(r.position + Vector2(4, 4), Vector2((r.size.x - 8) * frac, 18)))
 		ci.draw_colored_polygon(Art.star_pts(r.end + Vector2(-2, -13), 16, 7), Color("#ffd23f")), Vector2(250, 34)))
@@ -708,7 +708,7 @@ func _open_wardrobe(greet := true) -> void:
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 10)
 	cols.add_child(right)
-	right.add_child(Game.label("Biscuit's Things", 40, Color("#d9822b"), Color.WHITE))
+	right.add_child(Game.label("Biscuit's Things", 40, Color("#e0609f"), Color.WHITE))
 	var grid := GridContainer.new()
 	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 10)
