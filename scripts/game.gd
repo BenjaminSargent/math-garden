@@ -856,6 +856,7 @@ const CAT_PLAN := "Plant flowers where the sparkles are!"
 const CAT_PICTURE_DONE := "We did it! High five!"
 const CAT_STORY_LOCKED := "Keep growing seeds to unlock story problems!"
 const CAT_SHOW_ME := "Here's a picture to help!"
+const CAT_CHEEKY := "Stop being cheeky!"
 const COL_LINE_UP := "Let's line them up! Tens under tens, and ones under ones."
 const COL_MAKE_TEN := "That's 10 or more, so 10 ones make a new ten!"
 const CAT_MENU := ["What shall we grow today?", "Let's grow some seeds!", "Pick a game, and I'll help you!"]

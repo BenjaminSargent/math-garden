@@ -8,9 +8,17 @@ signal play_again(mode: String)
 const ProblemVisual := preload("res://scripts/problem_visual.gd")
 const ANSWER_COLORS := [Color("#ff7a59"), Color("#4c9aff"), Color("#9b5de5"), Color("#00b894")]
 
+const HEAR_MAX := 5  # taps allowed in HEAR_WINDOW seconds
+const HEAR_WINDOW := 10.0
+const HEAR_REST := 5.0
+
 var mode := "mix"
 var problems: Array = []
 var index := 0
+## "Hear it" taps in the last 10 seconds; too many and Biscuit says stop, and the button
+## rests for 5 seconds.
+var _hear_taps: Array = []
+var _hear_rest_until := 0.0
 var tries := 0
 var first_try_count := 0
 var seeds_earned := 0
@@ -76,6 +84,18 @@ func _build() -> void:
 	var hear := Game.button("Hear it", Color("#4c9aff"), 28, Vector2(150, 64))
 	Game.place(hear, Control.PRESET_TOP_RIGHT, Vector2(-170, 16), Vector2(150, 64))
 	hear.pressed.connect(func() -> void:
+		var now := Time.get_ticks_msec() / 1000.0
+		if now < _hear_rest_until:
+			return
+		_hear_taps.append(now)
+		_hear_taps = _hear_taps.filter(func(at: float) -> bool: return now - at <= HEAR_WINDOW)
+		if _hear_taps.size() > HEAR_MAX:
+			_hear_taps.clear()
+			_hear_rest_until = now + HEAR_REST
+			Game.play("again")
+			_cat.react("think", 2.0)
+			_cat.speak(Game.CAT_CHEEKY, 2.5, true)
+			return
 		Game.play("tap")
 		if index < problems.size():
 			Game.say(problems[index].say, true))

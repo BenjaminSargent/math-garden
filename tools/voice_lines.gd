@@ -80,7 +80,7 @@ func _initialize() -> void:
 		add.call(t)
 	# Biscuit the cat.
 	for t in [G.CAT_HELLO, G.CAT_TAP_ME, G.CAT_MY_THINGS, G.CAT_LOCKED, G.CAT_LEVEL_UP, G.CAT_PLAN,
-			G.CAT_PICTURE_DONE, G.CAT_STORY_LOCKED, G.CAT_SHOW_ME]:
+			G.CAT_PICTURE_DONE, G.CAT_STORY_LOCKED, G.CAT_SHOW_ME, G.CAT_CHEEKY]:
 		add.call(t)
 	for list in [G.CAT_MENU, G.CAT_TRY, G.CAT_PLANT, G.CAT_STREAK.values()]:
 		for t in list:
