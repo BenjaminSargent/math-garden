@@ -1,7 +1,8 @@
 extends Control
-## Screen flow: garden (home) <-> practice menu -> practice round -> garden.
+## Screen flow: title card -> garden (home) <-> practice menu -> practice round -> garden.
 ## Grown-up settings open from the garden's gear (press and hold).
 
+const TitleScreen := preload("res://scripts/title_screen.gd")
 const GardenScreen := preload("res://scripts/garden_screen.gd")
 const PracticeMenu := preload("res://scripts/practice_menu.gd")
 const PracticeScreen := preload("res://scripts/practice_screen.gd")
@@ -17,7 +18,13 @@ func _ready() -> void:
 	if "--selftest" in args:
 		add_child(load("res://tools/selftest.gd").new())
 		return
-	show_garden()
+	show_title()
+
+
+func show_title() -> void:
+	var title := TitleScreen.new()
+	title.start.connect(show_garden)
+	_swap(title)
 
 
 func _swap(screen: Control) -> void:

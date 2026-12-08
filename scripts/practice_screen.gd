@@ -81,6 +81,10 @@ func _build() -> void:
 			Game.say(problems[index].say, true))
 	add_child(hear)
 
+	var quiet := Game.quiet_button()
+	Game.place(quiet, Control.PRESET_TOP_RIGHT, Vector2(-74, 90), Vector2(54, 54))
+	add_child(quiet)
+
 	_progress = Doodle.make(_draw_progress)
 	Game.place(_progress, Control.PRESET_CENTER_TOP, Vector2(-200, 20), Vector2(400, 56))
 	add_child(_progress)
@@ -470,7 +474,8 @@ func _show_summary(unlock: String, rewards: Array) -> void:
 		play_again.emit(mode))
 	row.add_child(again)
 
-	# Biscuit cheers next to the card.
+	# Biscuit cheers next to the card (the little one up top steps aside).
+	_cat.visible = false
 	var cat := CatView.make(1.25)
 	Game.place(cat, Control.PRESET_BOTTOM_LEFT, Vector2(0, -230), Vector2(200, 220))
 	cat.react("cheer", 4.0)

@@ -55,7 +55,7 @@ func _build() -> void:
 		if is_inside_tree():
 			Game.say(Game.CAT_MENU[Game.rand().randi_range(0, Game.CAT_MENU.size() - 1)]))
 
-	var sub := Game.label("Or practise one times table:", 32, Color.WHITE, Color("#2e7d32"))
+	var sub := Game.label("Or practice one times table:", 32, Color.WHITE, Color("#2e7d32"))
 	Game.place(sub, Control.PRESET_TOP_WIDE, Vector2(0, 500), Vector2(0, 44))
 	add_child(sub)
 

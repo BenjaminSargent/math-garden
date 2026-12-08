@@ -210,6 +210,10 @@ func _build() -> void:
 			_toast_msg("Grown-ups: press and hold for settings", 2.0))
 	add_child(gear)
 
+	var quiet := Game.quiet_button()
+	Game.place(quiet, Control.PRESET_TOP_RIGHT, Vector2(-70, 108), Vector2(54, 54))
+	add_child(quiet)
+
 	# Toolbar.
 	var bar := Panel.new()
 	var bar_st := Game.style(Color("#fff7e6"), 30, 5, Color("#ecd1a6"), 6, 6, Color("#e2c08e"))

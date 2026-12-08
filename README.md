@@ -4,6 +4,10 @@ A gentle math game for a 7-8 year old: solve problems to earn seeds, then plant 
 decorate your own garden with them. Made in Godot 4.7, sized for an iPad in landscape.
 
 ## How it plays
+- It opens on a title card (made by Penny and Dad, Biscuit designed by Penny). Her first
+  tap starts the game, which also lets the iPad play sound.
+- The blue speaker button (garden and practice screens) mutes everything at once, for a
+  classroom; tap again for sound.
 - **Garden** (home screen) is a flower coloring book. Each picture (heart, fish,
   butterfly, rainbow, cat, house, snail, caterpillar, whale, giant flower) is a dotted
   outline on the lawn with pale color hints. She colors it in by planting flowers: pick
@@ -146,6 +150,12 @@ After changing the game, rebuild and republish with:
 Each publish gets the next version number (shown small under the gear, and in Grown-up
 Settings). The game checks for a newer version when it opens and every 5 minutes; if
 there is one, a "New version! Tap to update" button appears on the garden screen.
+
+It works without internet once it has loaded once: an offline cache (`web/sw.js`, filled
+in by the publish script with every file's hash) keeps a copy of the game. With internet
+the page comes from the network, so updates still arrive; with none, or wifi too slow to
+answer in 4 seconds, the cached copy runs. A new version only downloads the files that
+changed.
 
 ## Self-test
 Checks thousands of generated problems, plays a full round, and saves a screenshot of

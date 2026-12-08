@@ -70,7 +70,7 @@ func _ready() -> void:
 	box.add_child(_skills_table())
 
 	box.add_child(_heading("Times tables map"))
-	box.add_child(_note("Each square is one fact (row × column), counting both orders. Green: she knows it. Light green: getting there. Yellow: still learning. Orange or red: she has been getting it wrong lately. Grey: not practised yet."))
+	box.add_child(_note("Each square is one fact (row × column), counting both orders. Green: she knows it. Light green: getting there. Yellow: still learning. Orange or red: she has been getting it wrong lately. Gray: not practiced yet."))
 	var map := HBoxContainer.new()
 	map.add_theme_constant_override("separation", 30)
 	box.add_child(map)
@@ -241,7 +241,7 @@ func _tiles() -> HBoxContainer:
 		all_right += int(Game.data.stats[k].right)
 		all_total += int(Game.data.stats[k].right) + int(Game.data.stats[k].wrong)
 	for spec in [
-			["%d of 7" % days.size(), "days practised\nthis week"],
+			["%d of 7" % days.size(), "days practiced\nthis week"],
 			[str(week.size()), "problems\nthis week"],
 			[_pct(right, week.size()), "right first try\nthis week"],
 			["%d min" % roundi(mins), "practice time\nthis week"],
@@ -419,7 +419,7 @@ func _band_text() -> String:
 			lo = band[0]
 		var name := "Adding" if op == "add" else "Taking away"
 		if parts.is_empty():
-			lines.append("%s: not practised yet." % name)
+			lines.append("%s: not practiced yet." % name)
 			continue
 		lines.append("%s (right first try, by biggest number):  %s" % [name, ",   ".join(parts)])
 		lines.append("      Crossing ten (like %s): %s.   Not crossing: %s." % [

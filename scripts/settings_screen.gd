@@ -79,7 +79,7 @@ func _ready() -> void:
 	box.add_child(auto)
 	box.add_child(_note("When this is on, each skill (×, +, −) steps up a notch when she gets 95% or more right on the first try, and down a notch below 80%, looking at her last 10-20 answers. The settings below then follow along on their own. Turn it off to choose them yourself."))
 
-	box.add_child(_heading("Times tables to practise"))
+	box.add_child(_heading("Times tables to practice"))
 	var tables := HBoxContainer.new()
 	tables.add_theme_constant_override("separation", 8)
 	box.add_child(tables)

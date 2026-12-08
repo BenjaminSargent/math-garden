@@ -84,6 +84,31 @@ func _ready() -> void:
 		p.volume_db = -6.0
 		add_child(p)
 		_players.append(p)
+	AudioServer.set_bus_mute(0, bool(data.settings.quiet))
+
+
+## The speaker button: one tap mutes everything (for a classroom), another turns it back on.
+func quiet_button() -> Button:
+	var b := button("", Color("#4c9aff"), 24)
+	var icon := Doodle.make(func(ci: Control, _tt: float) -> void:
+		var c := ci.size / 2 + Vector2(-5, 0)
+		var w := Color.WHITE
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-12, -6), c + Vector2(-5, -6),
+			c + Vector2(4, -14), c + Vector2(4, 14), c + Vector2(-5, 6), c + Vector2(-12, 6)]), w)
+		if data.settings.quiet:
+			ci.draw_line(c + Vector2(9, -7), c + Vector2(21, 7), w, 4.0, true)
+			ci.draw_line(c + Vector2(9, 7), c + Vector2(21, -7), w, 4.0, true)
+		else:
+			ci.draw_arc(c + Vector2(4, 0), 8, -0.9, 0.9, 10, w, 3.5, true)
+			ci.draw_arc(c + Vector2(4, 0), 15, -0.9, 0.9, 14, w, 3.5, true))
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(icon)
+	b.pressed.connect(func() -> void:
+		data.settings.quiet = not data.settings.quiet
+		AudioServer.set_bus_mute(0, bool(data.settings.quiet))
+		save_data()
+		play("tap"))
+	return b
 
 
 # ---------------------------------------------------------------- save data
@@ -122,6 +147,7 @@ func default_data() -> Dictionary:
 			"story": "auto",  # story problems: "auto" (once she's ready), "on" or "off"
 			"voice": true,
 			"sound": true,
+			"quiet": false,  # the speaker button: mutes everything at once
 			"garden_name": "My Garden",
 		},
 	}

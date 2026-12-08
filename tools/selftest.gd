@@ -141,6 +141,9 @@ func _tour() -> void:
 			"z": Game.SIZES[i % 3],
 			"c": Game.PETAL_COLORS[rng.randi_range(0, 11)].to_html(false),
 			"m": Game.CENTER_COLORS[rng.randi_range(0, 4)].to_html(false)})
+	main.show_title()
+	await _wait(1.0)
+	await _shot("0_title")
 	main.show_garden()
 	await _wait(1.0)
 	await _shot("1_garden_free")

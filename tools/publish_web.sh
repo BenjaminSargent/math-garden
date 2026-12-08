@@ -32,6 +32,18 @@ s = s.replace('"index.pck":', '"%s":' % pack, 1)
 open(p, "w").write(s)
 PY
 echo "{\"version\": \"$VERSION\"}" > build/web/version.json
+# The offline cache: lists every file with a hash, so it works with no internet.
+python3 - "$VERSION" <<'PY'
+import hashlib, json, os, sys
+web = "build/web"
+files = {}
+for name in sorted(os.listdir(web)):
+	if name in ("version.json", "sw.js") or name.startswith("."):
+		continue
+	files[name] = hashlib.md5(open(os.path.join(web, name), "rb").read()).hexdigest()[:12]
+s = open("web/sw.js").read().replace("__VERSION__", sys.argv[1]).replace("__FILES__", json.dumps(files))
+open(os.path.join(web, "sw.js"), "w").write(s)
+PY
 
 STAGE=$(mktemp -d)
 cp -R build/web/. "$STAGE/"
