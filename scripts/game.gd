@@ -817,6 +817,7 @@ const SAMPLE_LINE := "Hi! Let's grow a garden. 3 rows of 4 is 12!"
 const COUNT_TOGETHER := "Let's count together!"
 const SO_WHAT := "So, what's the answer?"
 const OUT_OF_SEEDS := "Out of seeds! Tap Grow Seeds to get more."
+const DIG_DONE := "This picture is finished! You can still move things around."
 const SIZE_WORDS := ["Small", "Medium", "Big", "Giant"]
 
 # Biscuit's lines.

@@ -354,7 +354,10 @@ func _rebuild_options() -> void:
 			if tight:
 				outer.add_child(_modes_column(modes))
 		"shovel":
-			box.add_child(_hint_label("Tap something to dig it up.\nYou get your seed back!"))
+			if _page_locked():
+				box.add_child(_hint_label("This picture is finished!\nDrag things to move them."))
+			else:
+				box.add_child(_hint_label("Tap something to dig it up.\nYou get your seed back!"))
 		"water":
 			box.add_child(_hint_label("Tap or drag across your garden\nto water it. Watch it dance!"))
 
@@ -1141,6 +1144,11 @@ func _tap(p: Vector2) -> void:
 		"shovel":
 			var i := _hit(p)
 			if i >= 0:
+				if _page_locked():
+					Game.play("again")
+					_toast_msg(Game.DIG_DONE, 2.5)
+					Game.say(Game.DIG_DONE)
+					return
 				_dig(i)
 
 
@@ -1331,6 +1339,12 @@ func _uncovered_points() -> Array:
 		if not hit[i]:
 			out.append(xf * (pts[i] as Vector2))
 	return out
+
+
+## A finished picture keeps its flowers: digging them up would hand back seeds she
+## already used, for free seeds on the next picture. She can still move them.
+func _page_locked() -> bool:
+	return is_picture() and Game.data.pictures_done.has(Game.data.page)
 
 
 func _dig(i: int) -> void:
