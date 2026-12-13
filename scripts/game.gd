@@ -12,7 +12,7 @@ const ROUND_BONUS_SEEDS := 4
 const SIZES := [0.6, 0.9, 1.25]
 const GIANT_SIZE := 1.75
 ## Times tables unlock in this order as she masters the ones she has.
-const TABLE_ORDER := [2, 10, 5, 3, 4, 6, 8, 7, 9]
+const TABLE_ORDER := [2, 10, 5, 3, 4, 6, 8, 7, 9, 11, 12]
 
 ## Adaptive difficulty. Each skill keeps her recent first-try results; once there are
 ## at least ADAPT_MIN of them, 95%+ right steps that skill up a notch and under 80%
@@ -28,7 +28,17 @@ const MUL_LADDER := [
 	[[2, 10], 5], [[2, 10, 5], 5], [[2, 10, 5], 10], [[2, 10, 5, 3], 10],
 	[[2, 10, 5, 3, 4], 10], [[2, 10, 5, 3, 4, 6], 10], [[2, 10, 5, 3, 4, 6, 8], 10],
 	[[2, 10, 5, 3, 4, 6, 8, 7], 10], [[2, 10, 5, 3, 4, 6, 8, 7, 9], 10],
+	[[2, 10, 5, 3, 4, 6, 8, 7, 9], 12], [[2, 10, 5, 3, 4, 6, 8, 7, 9, 11], 12],
+	[[2, 10, 5, 3, 4, 6, 8, 7, 9, 11, 12], 12],
 ]
+## Times-table champions. A fact is fluent once she gets it right on the first try,
+## within FLUENT_SECS, FLUENT_RUN times in a row (3 x 7 and 7 x 3 count as one fact).
+## A table whose facts x1 to x12 are all fluent gets 3 stars and a Challenge: all 12
+## facts, shuffled, every one right on the first try, wins Biscuit a champion outfit.
+const FLUENT_SECS := 6.0
+const FLUENT_RUN := 2
+const CHAMP_TOP := 12
+const CHAMP_TABLES := [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 ## Adding and taking away: the biggest number used.
 const RANGE_LADDER := [10, 15, 20, 30, 50, 100]
 
@@ -119,6 +129,8 @@ func default_data() -> Dictionary:
 		"pages": {"free": []},  # picture id -> planted items
 		"page": "heart",  # the picture she's working on
 		"pictures_done": [],
+		"champ": {},  # times-table champions: table ("7") -> when she won it
+		"fluency_v": 1,  # fast streaks are kept (older saves rebuild them from the log)
 		"unlocked": STARTER_ITEMS.duplicate(),
 		"rounds": 0,
 		"solved": 0,
@@ -186,6 +198,10 @@ func load_data() -> void:
 		if not data.cat.has(ck):
 			data.cat[ck] = default_data().cat[ck]
 	data.cat.level = int(data.cat.level)
+	if not (data.champ is Dictionary):
+		data.champ = {}
+	if parsed is Dictionary and not parsed.has("fluency_v"):
+		_rebuild_fluency()
 	if parsed is Dictionary and not parsed.has("adapt"):
 		levels_from_settings()  # an older save: start from what it had
 	apply_levels()
@@ -218,6 +234,8 @@ func cat_level() -> int:
 
 
 func cat_has(id: String) -> bool:
+	if id.begins_with("champ_"):
+		return is_champion(int(id.split("_")[1]))
 	return cat_level() >= Cat.reward_level(id)
 
 
@@ -233,8 +251,28 @@ func cat_toggle_wear(id: String) -> void:
 	if data.cat.wear.get(r.slot, "") == id:
 		data.cat.wear.erase(r.slot)
 	else:
-		data.cat.wear[r.slot] = id
+		_wear(id)
 	save_data()
+
+
+## Puts on something she has (it stays on) and saves.
+func cat_put_on(id: String) -> void:
+	if Cat.reward(id).is_empty():
+		return
+	_wear(id)
+	save_data()
+
+
+## Puts something on. A champion outfit takes off what's in the slots its pieces use;
+## an everyday thing takes off an outfit that uses its slot.
+func _wear(id: String) -> void:
+	var r := Cat.reward(id)
+	if r.slot == "outfit":
+		for slot in Cat.outfit_slots(id):
+			data.cat.wear.erase(slot)
+	elif Cat.outfit_slots(data.cat.wear.get("outfit", "")).has(r.slot):
+		data.cat.wear.erase("outfit")
+	data.cat.wear[r.slot] = id
 
 
 ## Rewards earned since the last celebration (newly worn things go straight on).
@@ -246,7 +284,7 @@ func cat_new_rewards() -> Array:
 		if at > int(data.cat.level) and at <= lv:
 			out.append(Cat.REWARDS[i])
 			if Cat.REWARDS[i].kind == "wear":
-				data.cat.wear[Cat.REWARDS[i].slot] = Cat.REWARDS[i].id
+				_wear(Cat.REWARDS[i].id)
 	data.cat.level = maxi(lv, int(data.cat.level))
 	return out
 
@@ -318,8 +356,16 @@ func next_unlock() -> String:
 
 # ---------------------------------------------------------------- problems
 
-## mode: "mul", "add", "sub", "mix", or "table:N" for one times table.
+## mode: "mul", "add", "sub", "mix", "table:N" for one times table, or "champ:N" for
+## a table's Challenge (all of its facts, shuffled).
 func make_round(mode: String) -> Array:
+	if mode.begins_with("champ:"):
+		var t := int(mode.split(":")[1])
+		var round: Array = []
+		for f in range(1, CHAMP_TOP + 1):
+			round.append(problem_from_key("mul:%d:%d" % [t, f]))
+		round.shuffle()
+		return round
 	var ops: Array = []
 	match mode:
 		"mix":
@@ -458,15 +504,15 @@ func make_problem(op: String) -> Dictionary:
 		"sub":
 			return _make_sub()
 		"table":
-			return _make_mul([int(op.split(":")[1])])
+			return _make_mul([int(op.split(":")[1])], CHAMP_TOP)
 		_:
 			return _make_mul(data.settings.tables)
 
 
-func _make_mul(tables: Array) -> Dictionary:
+func _make_mul(tables: Array, top := 0) -> Dictionary:
 	if tables.is_empty():
 		tables = [2]
-	var top_f: int = int(data.settings.max_factor)
+	var top_f: int = top if top > 0 else int(data.settings.max_factor)
 	# Weighted pick: facts she hasn't got down yet come up more.
 	var facts: Array = []
 	var weights: Array = []
@@ -641,6 +687,10 @@ func record(p: Dictionary, first_try: bool, wrong: Array = [], secs := 0.0) -> v
 		data.log.pop_front()
 	var key: String = p.key
 	var st: Dictionary = data.stats.get(key, {"right": 0, "wrong": 0, "streak": 0})
+	if first_try and secs > 0.0 and secs <= FLUENT_SECS:
+		st.fast = int(st.get("fast", 0)) + 1
+	else:
+		st.fast = 0
 	if first_try:
 		st.right = int(st.right) + 1
 		st.streak = int(st.streak) + 1
@@ -729,22 +779,55 @@ func levels_from_settings() -> void:
 	data.adapt.mul.recent = []
 
 
-## 0-3 stars for a times table, from how many of its facts she knows.
+## Whether she knows t x f (or f x t) fluently: right, quickly, FLUENT_RUN times in a row.
+func fact_fluent(t: int, f: int) -> bool:
+	for key in ["mul:%d:%d" % [t, f], "mul:%d:%d" % [f, t]]:
+		var st: Dictionary = data.stats.get(key, {})
+		if int(st.get("fast", 0)) >= FLUENT_RUN:
+			return true
+	return false
+
+
+## How many of a table's facts (x1 to x12) she knows fluently.
+func table_fluent(t: int) -> int:
+	var n := 0
+	for f in range(1, CHAMP_TOP + 1):
+		if fact_fluent(t, f):
+			n += 1
+	return n
+
+
+## 0-3 stars for a times table: a star for every 4 of its 12 facts she knows fluently.
+## 3 stars opens its Challenge.
 func table_stars(t: int) -> int:
-	var top_f: int = int(data.settings.max_factor)
-	var known := 0
-	for f in range(1, top_f + 1):
-		var st: Dictionary = data.stats.get("mul:%d:%d" % [t, f], {})
-		if int(st.get("streak", 0)) >= 2:
-			known += 1
-	var frac := float(known) / top_f
-	if frac >= 1.0:
-		return 3
-	if frac >= 0.66:
-		return 2
-	if frac >= 0.33:
-		return 1
-	return 0
+	return floori(table_fluent(t) / 4.0)
+
+
+func is_champion(t: int) -> bool:
+	return data.champ.has(str(t))
+
+
+func challenge_ready(t: int) -> bool:
+	return CHAMP_TABLES.has(t) and table_stars(t) >= 3 and not is_champion(t)
+
+
+func make_champion(t: int) -> void:
+	data.champ[str(t)] = int(Time.get_unix_time_from_system())
+
+
+## Older saves had no fast streaks: replay her answer log to work them out.
+func _rebuild_fluency() -> void:
+	for e: Dictionary in data.log:
+		var key: String = e.get("k", "")
+		if not key.begins_with("mul:"):
+			continue
+		var st: Dictionary = data.stats.get(key, {"right": 0, "wrong": 0, "streak": 0})
+		var secs := float(e.get("s", 0.0))
+		if bool(e.get("ok", false)) and secs > 0.0 and secs <= FLUENT_SECS:
+			st.fast = int(st.get("fast", 0)) + 1
+		else:
+			st.fast = 0
+		data.stats[key] = st
 
 
 
@@ -926,6 +1009,21 @@ static func line_start_at(n: int) -> String:
 	return "Start at %d" % n
 
 
+static func line_challenge_start(t: int) -> String:
+	return "It's the %d times table challenge! Get all 12 right on the first try!" % t
+
+
+static func line_challenge_close(right: int) -> String:
+	return "So close! You got %d out of 12. Keep practicing, and try again!" % right
+
+
+static func line_champion(t: int) -> String:
+	return "You're a %d times table champion!" % t
+
+
+const CAT_NEW_OUTFIT := "Look at my new outfit!"
+
+
 static func line_seeds(n: int) -> String:
 	return "You grew %d seeds!" % n
 
@@ -985,6 +1083,53 @@ func _build_sounds() -> void:
 		[784.0, 0.1], [1046.5, 0.4]], 0.5)
 	_sounds.remove = _synth([[600.0, 0.1, 250.0]], 0.4)
 	_sounds.water = _noise(0.25)
+	_sounds.drumroll = _drumroll(1.6)
+	_sounds.boom = _boom(0.6)
+	_sounds.fanfare = _synth([[523.3, 0.13], [523.3, 0.13], [523.3, 0.13], [698.5, 0.5], [880.0, 0.16],
+		[784.0, 0.16], [1046.5, 0.8]], 0.55)
+
+
+## A snare roll that speeds up and gets louder, then a crash.
+func _drumroll(dur: float) -> AudioStreamWAV:
+	var rate := 22050
+	var bytes := PackedByteArray()
+	var total := int((dur + 0.6) * rate)
+	var next_hit := 0.0
+	var hit_at := -1.0
+	for i in total:
+		var t := float(i) / rate
+		var v := 0.0
+		if t < dur:
+			if t >= next_hit:
+				hit_at = t
+				next_hit = t + lerpf(0.085, 0.028, t / dur)
+			var since := t - hit_at
+			v = _rng.randf_range(-1.0, 1.0) * exp(-since * 60.0) * lerpf(0.25, 0.75, t / dur)
+		else:
+			v = _rng.randf_range(-1.0, 1.0) * exp(-(t - dur) * 5.0) * 0.6
+		var n := int(clampf(v, -1.0, 1.0) * 26000.0)
+		bytes.append(n & 0xff)
+		bytes.append((n >> 8) & 0xff)
+	return _wav(bytes, rate)
+
+
+## A firework: a soft low thump with a crackle.
+func _boom(dur: float) -> AudioStreamWAV:
+	var rate := 22050
+	var bytes := PackedByteArray()
+	var count := int(dur * rate)
+	var last := 0.0
+	var phase := 0.0
+	for i in count:
+		var t := float(i) / rate
+		last = lerpf(last, _rng.randf_range(-1.0, 1.0), 0.08)
+		phase += TAU * lerpf(110.0, 40.0, t / dur) / rate
+		var crackle := _rng.randf_range(-1.0, 1.0) * 0.3 if _rng.randf() < 0.02 else 0.0
+		var v := (last * 2.2 + sin(phase) * 0.5) * exp(-t * 7.0) + crackle * exp(-t * 3.0)
+		var n := int(clampf(v, -1.0, 1.0) * 26000.0)
+		bytes.append(n & 0xff)
+		bytes.append((n >> 8) & 0xff)
+	return _wav(bytes, rate)
 
 
 ## notes: [[freq, seconds, optional end_freq], ...] played one after another.

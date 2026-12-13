@@ -73,7 +73,9 @@ static var _tex := {}
 
 ## A sprite's content box and layers (Biscuit's colour-in things live in WearInfo).
 static func info(id: String) -> Dictionary:
-	return SpriteInfo.INFO[id] if SpriteInfo.INFO.has(id) else WearInfo.INFO[id]
+	if SpriteInfo.INFO.has(id):
+		return SpriteInfo.INFO[id]
+	return WearInfo.INFO[id] if WearInfo.INFO.has(id) else ChampInfo.INFO[id]
 
 
 static func tex(name: String) -> Texture2D:

@@ -42,6 +42,15 @@ func _initialize() -> void:
 		add.call(G.line_unlocked_item(G.NICE_NAMES[id]))
 	for n in range(1, 13):
 		add.call(G.line_locked_table(n))
+	for n in G.CHAMP_TABLES:
+		add.call(G.line_challenge_start(n))
+		add.call(G.line_champion(n))
+	for n in range(0, 12):
+		add.call(G.line_challenge_close(n))
+	add.call(G.CAT_NEW_OUTFIT)
+	for c in Cat.CHAMP:
+		add.call(c.name)
+		add.call(c.says)
 	for id in Pictures.ORDER + Pictures.PBN_ORDER + Pictures.PAINT_ORDER:
 		var nm: String = Pictures.NAMES[id]
 		if Pictures.is_pbn(id):

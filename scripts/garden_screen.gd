@@ -760,6 +760,9 @@ func _open_wardrobe(greet := true) -> void:
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	right.add_child(grid)
+	if _wardrobe_tab == "outfit":
+		for c: Dictionary in Cat.CHAMP:
+			grid.add_child(_reward_tile(Cat.champ(Cat.champ_id(c.table)), big))
 	for r: Dictionary in Cat.REWARDS:
 		if r.get("slot", "tool") == _wardrobe_tab:
 			grid.add_child(_reward_tile(r, big))
@@ -784,10 +787,11 @@ func _open_wardrobe(greet := true) -> void:
 func _wardrobe_tab_button(tab: Dictionary) -> Button:
 	var on: bool = tab.slot == _wardrobe_tab
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(90, 84)
+	b.custom_minimum_size = Vector2(80, 84)
 	b.focus_mode = Control.FOCUS_NONE
-	var st := Game.style(Color("#ffe3f1") if on else Color.WHITE, 18, 4 if on else 3,
-		Color("#ff8cc6") if on else Color("#e6c79c"))
+	var gold: bool = tab.slot == "outfit"
+	var st := Game.style(Color("#fff1c2") if gold else (Color("#ffe3f1") if on else Color.WHITE), 18,
+		4 if on else 3, Color("#f4b400") if gold else (Color("#ff8cc6") if on else Color("#e6c79c")))
 	for k in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(k, st)
 	var icon_id: String = tab.icon
@@ -817,7 +821,7 @@ func _reward_tile(r: Dictionary, big: CatView) -> Button:
 	var have := Game.cat_has(id)
 	var worn: bool = r.kind == "wear" and Game.cat_wear().get(r.slot, "") == id
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(126, 150)
+	b.custom_minimum_size = Vector2(126, 150 if not r.has("table") else 128)
 	b.focus_mode = Control.FOCUS_NONE
 	var bg := Color("#fff4dc") if worn else (Color.WHITE if have else Color("#e3e6e8"))
 	var st := Game.style(bg, 20, 5 if worn else 3, Color("#ffb627") if worn else Color("#e6c79c"))
@@ -836,7 +840,8 @@ func _reward_tile(r: Dictionary, big: CatView) -> Button:
 			Art.line(ci, Vector2(ci.size.x - 19, 20), Vector2(ci.size.x - 12, 11), Color.WHITE, 3))
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b.add_child(icon)
-	var l := Game.label(r.name if have else "Level %d" % Cat.reward_level(id), 16,
+	var locked_name: String = "×%d Champion" % int(r.table) if r.has("table") else "Level %d" % Cat.reward_level(id)
+	var l := Game.label(r.name if have else locked_name, 16,
 		Color("#6b4226") if have else Color("#8a949a"), Color.WHITE)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

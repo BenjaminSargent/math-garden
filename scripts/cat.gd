@@ -90,8 +90,68 @@ const REWARDS := [
 	{"id": "bow_red", "name": "Red Bow", "kind": "wear", "slot": "hair", "base": "bow", "art": "bow",
 		"tint": "#ff4d5e", "says": "A red bow! My favorite outfit ever!"},
 ]
+## Champion outfits: one for each times table she becomes champion of (the table's
+## Challenge). An outfit is worn in the "outfit" slot; its pieces take the places of the
+## everyday things in the slots they use. place says how a piece sits on her.
+const CHAMP := [
+	{"table": 2, "name": "Twin Star Bows", "pieces": [{"place": "pair", "art": "champ_2_bow"}],
+		"says": "Twin bows, one on each side! Two is double the fun!"},
+	{"table": 3, "name": "Triple Scoop Hat", "pieces": [{"place": "hat", "art": "champ_3_hat"}],
+		"says": "Three scoops of ice cream on my head! Yum, yum, yum!"},
+	{"table": 4, "name": "Lucky Clover Crown", "pieces": [{"place": "tiara", "art": "champ_4_crown"}],
+		"says": "A crown of four-leaf clovers! It's my lucky day!"},
+	{"table": 5, "name": "Starfish Princess", "pieces": [{"place": "tiara", "art": "champ_5_tiara"},
+		{"place": "pendant", "art": "champ_5_shells"}],
+		"says": "A starfish tiara and a seashell necklace! I'm a mermaid princess!"},
+	{"table": 6, "name": "Honeybee", "pieces": [{"place": "wings", "art": "champ_6_wings"},
+		{"place": "antennae", "art": "champ_6_antennae"}],
+		"says": "Buzz, buzz! I'm a busy little honeybee!"},
+	{"table": 7, "name": "Rainbow Cape", "pieces": [{"place": "cape", "art": "champ_7_cape"}],
+		"says": "A rainbow cape with all seven colors! Whoosh!"},
+	{"table": 8, "name": "Octopus Hat", "pieces": [{"place": "hat", "art": "champ_8_hat"}],
+		"says": "An octopus hat with eight wiggly arms! Hee hee, it tickles!"},
+	{"table": 9, "name": "Nine Lives Bell", "pieces": [{"place": "bell", "art": "champ_9_bell"}],
+		"says": "A lucky golden bell, for a cat with nine lives! Ring a ding ding!"},
+	{"table": 10, "name": "Perfect Ten Crown", "pieces": [{"place": "crown", "art": "champ_10_crown"}],
+		"says": "A golden crown with ten jewels! That's a perfect ten!"},
+	{"table": 11, "name": "Team Captain", "pieces": [{"place": "band", "art": "champ_11_band"},
+		{"place": "scarf", "art": "champ_11_scarf"}],
+		"says": "Team captain! Eleven players, and I'm the captain! Go team!"},
+	{"table": 12, "name": "Midnight Star", "pieces": [{"place": "cape", "art": "champ_12_cape"},
+		{"place": "tiara", "art": "champ_12_tiara"}],
+		"says": "A starry cape and a clock tiara! I'm the queen of the twelve times table!"},
+]
+## Which everyday slot each kind of piece takes over.
+const PLACE_SLOT := {"pair": "hair", "hat": "head", "tiara": "head", "crown": "head", "antennae": "head",
+	"band": "head", "pendant": "neck", "bell": "neck", "scarf": "neck", "wings": "back", "cape": "back"}
+
+
+static func champ_id(table: int) -> String:
+	return "champ_%d" % table
+
+
+static func champ(id: String) -> Dictionary:
+	for c in CHAMP:
+		if champ_id(c.table) == id:
+			var r: Dictionary = c.duplicate()
+			r.id = id
+			r.kind = "wear"
+			r.slot = "outfit"
+			return r
+	return {}
+
+
+## The everyday slots an outfit's pieces take over.
+static func outfit_slots(id: String) -> Array:
+	var out: Array = []
+	for p in champ(id).get("pieces", []):
+		out.append(PLACE_SLOT[p.place])
+	return out
+
+
 ## The wardrobe's tabs: which slot each shows (tools are the things that aren't worn).
 const TABS := [
+	{"slot": "outfit", "name": "Champion", "icon": "champ_10"},
 	{"slot": "head", "name": "Hats", "icon": "hat"},
 	{"slot": "hair", "name": "Bows", "icon": "bow_pink"},
 	{"slot": "face", "name": "Glasses", "icon": "glasses"},
@@ -119,7 +179,7 @@ static func reward(id: String) -> Dictionary:
 	for r in REWARDS:
 		if r.id == id:
 			return r
-	return {}
+	return champ(id) if id.begins_with("champ_") else {}
 
 
 ## The level that unlocks a reward.
@@ -178,6 +238,10 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 	var mood: String = o.get("mood", "idle")
 	var talk: bool = o.get("talk", false)
 	var wear: Dictionary = o.get("wear", {})
+	# A champion outfit's pieces, by the slot each takes over.
+	var outfit := {}
+	for p: Dictionary in champ(wear.get("outfit", "")).get("pieces", []):
+		outfit[PLACE_SLOT[p.place]] = p
 	var held: String = o.get("tool", "")
 	var anim := mood if FRAME_TOP.has(mood) else "idle"
 	if anim == "idle" and talk:
@@ -188,7 +252,9 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 
 	# Shadow on the ground, then Penny's Biscuit herself.
 	Art.ellipse(ci, feet + Vector2(4, 2) * s, 30 * s, 7 * s, Color(0, 0, 0, 0.14))
-	var wings := _look(wear.get("back", ""))
+	var wings := _look(wear.get("back", "")) if not outfit.has("back") else {}
+	if outfit.has("back"):
+		_champ_back(ci, outfit.back, feet, px, anim, i, t)
 	if not wings.is_empty():
 		# Behind her back, fluttering.
 		var wdy: float = NECK[anim][i] - NECK["idle"][0]
@@ -209,8 +275,21 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 		feet_dy = (FRAME_BOTTOM[anim][i] - SPRITE_FEET.y) * UNITS_PER_PIXEL
 	var spot := func(x: float, y: float) -> Vector2: return origin + Vector2(x, y) * px
 
-	var look := func(slot: String) -> Dictionary: return _look(wear.get(slot, ""))
+	var look := func(slot: String) -> Dictionary:
+		return {} if outfit.has(slot) else _look(wear.get(slot, ""))
 
+	if outfit.has("back") and outfit.back.place == "cape":
+		# The cape's clasp at her collar, so it reads as a cape tied on.
+		var cl: Vector2 = spot.call(75.5, NECK[anim][i] + 1.5)
+		var gold: bool = outfit.back.art == "champ_7_cape"
+		var ring := Color("#ffd23f") if gold else Color("#dfe6f5")
+		ci.draw_circle(cl, 3.6 * s, Color("#6b4a12") if gold else Color("#3a4766"))
+		ci.draw_circle(cl, 2.7 * s, ring)
+		ci.draw_circle(cl + Vector2(-0.8, -0.8) * s, 0.9 * s, Color.WHITE)
+	if outfit.has("neck"):
+		_champ_neck(ci, outfit.neck, spot.call(75.5, NECK[anim][i]), spot, s, t, NECK[anim][i])
+		var skin0: Texture2D = _skin_frames(anim)[i]
+		ci.draw_texture_rect(skin0, Rect2(origin, Vector2(SPRITE_SIZE, SPRITE_SIZE) * px), false)
 	var neck: Dictionary = look.call("neck")
 	if not neck.is_empty():
 		var collar: Vector2 = spot.call(75.5, NECK[anim][i])
@@ -231,6 +310,8 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 		# Her hair falls over the arms.
 		_over(ci, tex, origin, px, Rect2(36, 48 + dy, 25, 18))
 		_over(ci, tex, origin, px, Rect2(91, 48 + dy, 25, 18))
+	if outfit.has("head"):
+		_champ_head(ci, outfit.head, spot, s, px, t, dy, tex, origin)
 	var head: Dictionary = look.call("head")
 	match head.get("base", ""):
 		"hat":
@@ -248,9 +329,107 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 	var hair: Dictionary = look.call("hair")
 	if not hair.is_empty():
 		_hair_thing(ci, hair, spot.call(95, 44 + dy), px, 0.3)
+	if outfit.has("hair"):
+		var bow: String = outfit.hair.art
+		var bk: float = 20.0 / float(Art.info(bow).r[2]) * px
+		for side in [1.0, -1.0]:
+			Art.sprite(ci, bow, spot.call(75.5 + side * 21, 43 + dy), bk, Art.pivot(bow, Vector2(0.5, 0.5)),
+				Color.WHITE, Color.WHITE, side * 0.32 + sin(t * 2.0 + side) * 0.03)
+	if not outfit.is_empty():
+		_champ_sparkle(ci, feet, s, t)
 	# A tool in her hand while her arms are down.
 	if held != "" and anim in ["idle", "talk"]:
 		draw_tool(ci, held, feet + Vector2(42, -50 + head_dy * 0.5) * s, s, t)
+
+
+# ------------------------------------------------------------------ champion outfits
+
+## A cape (behind her, from her shoulders down, swaying) or wings (behind her back).
+static func _champ_back(ci: CanvasItem, p: Dictionary, feet: Vector2, px: float, anim: String,
+		i: int, t: float) -> void:
+	var art: String = p.art
+	var r: Array = Art.info(art).r
+	var wdy: float = NECK[anim][i] - NECK["idle"][0]
+	if p.place == "wings":
+		var flap := 1.0 - 0.12 * absf(sin(t * 6.0))
+		var k: float = 128.0 / float(r[2]) * px
+		Art.sprite(ci, art, feet + (Vector2(75.5, 78 + wdy) - SPRITE_FEET) * px, k,
+			Art.pivot(art, Vector2(0.5, 0.5)), Color.WHITE, Color.WHITE, 0.0, Vector2(flap, 1.0))
+		return
+	# Cape: top at her shoulders, hem just above her heels; wider than she is.
+	var top := 62.0 + wdy
+	var k: float = (123.0 - top) / float(r[3]) * px
+	var sway := sin(t * 1.8) * 0.025
+	Art.sprite(ci, art, feet + (Vector2(75.5, top) - SPRITE_FEET) * px, k, Art.pivot(art, Vector2(0.5, 0.0)),
+		Color.WHITE, Color.WHITE, sway, Vector2(96.0 / (r[2] * k / px), 1.0))
+
+
+## A necklace, scarf or bell at her collar (her chin and hands are drawn back over it).
+static func _champ_neck(ci: CanvasItem, p: Dictionary, collar: Vector2, spot: Callable, s: float,
+		t: float, neck_y: float) -> void:
+	var art: String = p.art
+	match p.place:
+		"scarf":
+			Art.sprite(ci, art, collar + Vector2(0, -2) * s, 1.5 * s, Art.pivot(art, Vector2(0.5, 0.1)),
+				Color.WHITE, Color.WHITE, sin(t * 3.0) * 0.03)
+		"pendant":
+			Art.sprite(ci, art, collar + Vector2(0, 3) * s, 1.55 * s, Art.pivot(art, Vector2(0.5, 0.0)))
+		"bell":
+			# A red ribbon along her collar with the bell hanging from it.
+			var pts := PackedVector2Array()
+			for k in 7:
+				var x := 63.0 + k * 4.2
+				pts.append(spot.call(x, neck_y + 2.2 + pow((x - 75.5) / 12.6, 2.0) * -1.2))
+			ci.draw_polyline(pts, Color("#c81d3a"), 3.4 * s, true)
+			ci.draw_polyline(pts, Color("#ff5a6e"), 1.3 * s, true)
+			Art.sprite(ci, art, collar + Vector2(0, 2.5) * s, 1.9 * s, Art.pivot(art, Vector2(0.5, 0.0)),
+				Color.WHITE, Color.WHITE, sin(t * 4.0) * 0.12)
+
+
+## Something on her head: a hat between her ears, or a tiara, crown, antennae or band
+## on top (her ears are drawn back over the ones that sit low enough to cover them).
+static func _champ_head(ci: CanvasItem, p: Dictionary, spot: Callable, s: float, px: float, t: float,
+		dy: float, tex: Texture2D, origin: Vector2) -> void:
+	var art: String = p.art
+	var w: float = Art.info(art).r[2]
+	match p.place:
+		"hat":
+			var k := (46.0 if art == "champ_8_hat" else 30.0) / w * px
+			Art.sprite(ci, art, spot.call(75.5, 38 + dy), k, Art.pivot(art, Vector2(0.5, 0.92)),
+				Color.WHITE, Color.WHITE, sin(t * 2.0) * 0.03)
+			for side in [1.0, -1.0]:
+				_over_poly(ci, tex, origin, px, EAR, side, dy)
+		"tiara", "antennae":
+			var k := (38.0 if p.place == "tiara" else 30.0) / w * px
+			Art.sprite(ci, art, spot.call(75.5, 35 + dy), k, Art.pivot(art, Vector2(0.5, 0.95)),
+				Color.WHITE, Color.WHITE, sin(t * 2.0) * 0.02)
+		"crown":
+			var k := 32.0 / w * px
+			Art.sprite(ci, art, spot.call(75.5, 36 + dy), k, Art.pivot(art, Vector2(0.5, 0.95)),
+				Color.WHITE, Color.WHITE, sin(t * 2.0) * 0.02)
+		"band":
+			var k := 50.0 / w * px
+			Art.sprite(ci, art, spot.call(75.5, 43 + dy), k, Art.pivot(art, Vector2(0.5, 0.5)),
+				Color.WHITE, Color.WHITE, 0.0, Vector2(1.0, 0.55))
+			for side in [1.0, -1.0]:
+				_over_poly(ci, tex, origin, px, EAR, side, dy)
+
+
+## Little gold sparkles twinkling around her while she wears a champion outfit.
+static func _champ_sparkle(ci: CanvasItem, feet: Vector2, s: float, t: float) -> void:
+	for k in 5:
+		var ph := t * 0.9 + k * 1.37
+		var life := fmod(ph, 1.0)
+		var a := k * 2.4 + floorf(ph) * 1.9
+		var c := feet + Vector2(cos(a) * 62, -80 + sin(a) * 70) * s + Vector2(0, -life * 16) * s
+		var r := (5.5 * sin(life * PI)) * s
+		if r < 0.4:
+			continue
+		var col := Color(1.0, 0.92, 0.45, sin(life * PI))
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 1.8), c + Vector2(r * 0.45, 0),
+			c + Vector2(0, r * 1.8), c + Vector2(-r * 0.45, 0)]), col)
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 1.8, 0), c + Vector2(0, r * 0.45),
+			c + Vector2(r * 1.8, 0), c + Vector2(0, -r * 0.45)]), col)
 
 
 ## How a thing to wear looks: {base, art, tint, center}, or {} for nothing.
@@ -332,6 +511,13 @@ static func wheelbarrow(ci: CanvasItem, base: Vector2, s: float, _t: float) -> v
 ## A reward drawn on its own, centered at c (for the wardrobe and level-up card).
 static func reward_icon(ci: CanvasItem, id: String, c: Vector2, s: float, t: float) -> void:
 	if s < 0.05:
+		return
+	if id.begins_with("champ_"):
+		# Its main piece, with a sparkle.
+		var pieces: Array = champ(id).get("pieces", [])
+		var art: String = pieces[0].art
+		Art.icon(ci, art, c, (92.0 if pieces[0].place in ["cape", "wings"] else 74.0) * s, sin(t * 2.0) * 0.05)
+		_champ_sparkle(ci, c + Vector2(0, 80) * s, s * 0.7, t)
 		return
 	var w := _look(id)
 	var base: String = w.get("base", id)

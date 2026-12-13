@@ -61,7 +61,7 @@ func _build() -> void:
 
 	var tables := HBoxContainer.new()
 	tables.alignment = BoxContainer.ALIGNMENT_CENTER
-	tables.add_theme_constant_override("separation", 14)
+	tables.add_theme_constant_override("separation", 8)
 	Game.place(tables, Control.PRESET_CENTER_TOP, Vector2(-490, 556), Vector2(980, 120))
 	add_child(tables)
 	var order: Array = Game.TABLE_ORDER.duplicate()
@@ -103,26 +103,55 @@ func _card(title: String, sign: String, col: Color, mode: String, icon: Callable
 	return b
 
 
+## A times table's tile: 0-3 stars for how many of its facts she knows fluently. With 3
+## stars it sparkles and starts its Challenge; once won it turns gold with a crown.
 func _table_button(n: int) -> Button:
-	var open: bool = Game.data.settings.tables.has(n)
-	var col := Color("#00b894") if open else Color("#9aa5ad")
-	var b := Game.button("", col, 34, Vector2(96, 112))
-	var l := Game.label("×%d" % n, 36, Color.WHITE, col.darkened(0.45))
-	Game.place(l, Control.PRESET_TOP_WIDE, Vector2(0, 10), Vector2(0, 54))
+	var open: bool = Game.data.settings.tables.has(n) or Game.is_champion(n)
+	var champ := Game.is_champion(n)
+	var ready := open and Game.challenge_ready(n)
+	var col := Color("#9aa5ad")
+	if champ:
+		col = Color("#f4b400")
+	elif ready:
+		col = Color("#e8436b")
+	elif open:
+		col = Color("#00b894")
+	var b := Game.button("", col, 34, Vector2(80, 112))
+	var l := Game.label("×%d" % n, 32, Color.WHITE, col.darkened(0.45))
+	Game.place(l, Control.PRESET_TOP_WIDE, Vector2(0, 12 if not ready else 4), Vector2(0, 50))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(l)
 	var stars := Game.table_stars(n) if open else 0
-	var deco := Doodle.make(func(ci: Control, _tt: float) -> void:
+	var deco := Doodle.make(func(ci: Control, tt: float) -> void:
 		if not open:
 			_lock(ci, Vector2(ci.size.x / 2, 20))
 			return
+		if ready:
+			# "Challenge!" with sparkles dancing around the tile.
+			var w := ci.size.x
+			for k in 5:
+				var a := tt * 1.6 + k * TAU / 5
+				var sp := Vector2(w / 2 + cos(a) * w * 0.55, -30 + sin(a) * 52)
+				Art.sprite(ci, "gold_star", sp, 0.5 + 0.2 * sin(tt * 5 + k), Art.pivot("gold_star", Vector2(0.5, 0.5)))
+			var f := get_theme_default_font()
+			var fs := 17
+			ci.draw_string_outline(f, Vector2(0, 26), "Challenge!", HORIZONTAL_ALIGNMENT_CENTER, w, fs, 6,
+				Color("#8a1538"))
+			ci.draw_string(f, Vector2(0, 26), "Challenge!", HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color("#fff4a3"))
+			return
 		for i in 3:
-			var c := Vector2(ci.size.x / 2 + (i - 1) * 26, 18)
-			Art.sprite(ci, "gold_star", c, 0.94, Art.pivot("gold_star", Vector2(0.5, 0.5)), Color.WHITE,
-				Color.WHITE, 0.0, Vector2.ONE, Rect2(), 1.0 if i < stars else 0.35))
+			var c := Vector2(ci.size.x / 2 + (i - 1) * 24, 18)
+			Art.sprite(ci, "gold_star", c, 0.86, Art.pivot("gold_star", Vector2(0.5, 0.5)), Color.WHITE,
+				Color.WHITE, 0.0, Vector2.ONE, Rect2(), 1.0 if i < stars else 0.35)
+		if champ:
+			_crown(ci, Vector2(ci.size.x - 10, -76), 1.0 + 0.06 * sin(tt * 3)))
 	Game.place(deco, Control.PRESET_BOTTOM_WIDE, Vector2(0, -40), Vector2(0, 36))
 	b.add_child(deco)
-	if open:
+	if ready:
+		b.pressed.connect(func() -> void:
+			Game.play("unlock")
+			start_round.emit("champ:%d" % n))
+	elif open:
 		b.pressed.connect(func() -> void:
 			Game.play("tap")
 			start_round.emit("table:%d" % n))
@@ -132,6 +161,19 @@ func _table_button(n: int) -> Button:
 			Game.wobble(b)
 			Game.say(Game.line_locked_table(n)))
 	return b
+
+
+## A little gold crown (champion tiles).
+func _crown(ci: Control, c: Vector2, k: float) -> void:
+	var pts := PackedVector2Array()
+	for v: Vector2 in [Vector2(-16, 10), Vector2(-16, -8), Vector2(-8, 0), Vector2(0, -12),
+			Vector2(8, 0), Vector2(16, -8), Vector2(16, 10)]:
+		pts.append(c + v * k)
+	ci.draw_colored_polygon(pts, Color("#ffd23f"))
+	pts.append(pts[0])
+	ci.draw_polyline(pts, Color("#9a6a00"), 2.5 * k, true)
+	for v: Vector2 in [Vector2(-16, -8), Vector2(0, -12), Vector2(16, -8)]:
+		ci.draw_circle(c + v * k, 3.2 * k, Color("#ff4d6d"))
 
 
 func _lock(ci: Control, c: Vector2) -> void:

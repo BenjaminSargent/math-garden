@@ -26,7 +26,8 @@ func _expect(cond: bool, msg: String) -> void:
 
 func _check_problems() -> void:
 	for settings in [{"tables": [2, 10], "max_factor": 5, "add_max": 20},
-			{"tables": [2, 3, 4, 5, 6, 7, 8, 9, 10], "max_factor": 10, "add_max": 100}]:
+			{"tables": [2, 3, 4, 5, 6, 7, 8, 9, 10], "max_factor": 10, "add_max": 100},
+			{"tables": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "max_factor": 12, "add_max": 100}]:
 		for k in settings:
 			Game.data.settings[k] = settings[k]
 		for mode in ["mul", "add", "sub", "mix", "table:3"]:
@@ -113,6 +114,63 @@ func _check_adaptive() -> void:
 	Game.data.solved = 170
 	_expect(Game.sizes().size() == 4, "wheelbarrow adds giant flowers")
 	print("cat checks done")
+	_check_champions()
+
+
+## Fluency, the times-table Challenge and champion outfits.
+func _check_champions() -> void:
+	Game.data = Game.default_data()
+	_expect(Game.table_stars(7) == 0 and not Game.challenge_ready(7), "no stars to start")
+	for f in range(1, 13):
+		for k in 2:
+			Game.record(Game.problem_from_key("mul:7:%d" % f), true, [], 3.0)
+	_expect(Game.table_fluent(7) == 12 and Game.table_stars(7) == 3, "all 12 fluent: 3 stars")
+	_expect(Game.challenge_ready(7), "challenge opens at 3 stars")
+	_expect(Game.fact_fluent(3, 7) and not Game.fact_fluent(3, 8), "3 x 7 and 7 x 3 are one fact")
+	Game.record(Game.problem_from_key("mul:7:5"), true, [], 9.0)
+	_expect(not Game.fact_fluent(7, 5) and Game.table_stars(7) == 2, "a slow answer isn't fluent")
+	Game.record(Game.problem_from_key("mul:7:5"), false, [30], 2.0)
+	Game.record(Game.problem_from_key("mul:7:5"), true, [], 2.0)
+	_expect(not Game.fact_fluent(7, 5), "needs two in a row again")
+	Game.record(Game.problem_from_key("mul:7:5"), true, [], 2.0)
+	_expect(Game.challenge_ready(7), "fluent again")
+	var round := Game.make_round("champ:7")
+	var keys := {}
+	for p in round:
+		keys[p.key] = true
+		_expect(p.key.begins_with("mul:7:") and int(p.answer) == 7 * int(p.key.split(":")[2]), "challenge fact %s" % p.key)
+		_expect(p.choices.size() == 4 and p.choices.has(p.answer) and not p.has("story"), "challenge choices %s" % p.key)
+	_expect(round.size() == 12 and keys.size() == 12, "challenge: all 12 facts once")
+	for i in 50:
+		for p in Game.make_round("table:7"):
+			_expect(int(p.key.split(":")[2]) <= 12, "table practice to 12")
+	_expect(not Game.cat_has("champ_7"), "outfit locked before winning")
+	Game.make_champion(7)
+	_expect(Game.is_champion(7) and not Game.challenge_ready(7) and Game.cat_has("champ_7"), "champion")
+	Game.data.solved = 30
+	Game.cat_new_rewards()
+	_expect(Game.cat_wear().get("head", "") == "hat", "hat on")
+	Game.cat_put_on("champ_7")
+	_expect(Game.cat_wear().get("outfit", "") == "champ_7" and Game.cat_wear().get("head", "") == "hat",
+		"a cape goes with a hat")
+	Game.make_champion(10)
+	Game.cat_toggle_wear("champ_10")
+	_expect(Game.cat_wear().get("outfit", "") == "champ_10" and not Game.cat_wear().has("head"), "crown replaces hat")
+	Game.cat_toggle_wear("hat")
+	_expect(not Game.cat_wear().has("outfit") and Game.cat_wear().get("head", "") == "hat", "hat replaces crown")
+	# Older saves: fast streaks come back from the answer log.
+	var log: Array = Game.data.log.duplicate(true)
+	Game.data = Game.default_data()
+	Game.data.log = log
+	Game._rebuild_fluency()
+	_expect(Game.table_stars(7) == 3, "fluency rebuilt from the log")
+	_expect(Cat.CHAMP.size() == Game.CHAMP_TABLES.size(), "an outfit for every table")
+	for c: Dictionary in Cat.CHAMP:
+		_expect(Game.CHAMP_TABLES.has(int(c.table)), "outfit table %d" % c.table)
+		for piece: Dictionary in c.pieces:
+			_expect(Cat.PLACE_SLOT.has(piece.place), "piece place " + str(piece.place))
+			_expect(not Art.info(piece.art).is_empty() and Art.tex(piece.art) != null, "outfit art " + str(piece.art))
+	print("champion checks done")
 
 
 func _shot(name: String) -> void:
@@ -359,8 +417,53 @@ func _tour() -> void:
 	await _wait(0.8)
 	await _shot("17_wardrobe_wings")
 	g._wardrobe_tab = "head"
+	# The Champion tab, the menu's table tiles, a Challenge and the party.
+	Game.make_champion(2)
+	Game.make_champion(10)
+	Game.make_champion(7)
+	Game.data.cat.wear = {"outfit": "champ_7", "head": "hat"}
+	g._wardrobe_tab = "outfit"
+	g._open_wardrobe(false)
+	await _wait(0.8)
+	await _shot("17_wardrobe_champion")
+	g._wardrobe_tab = "head"
 	g._close_overlay()
+	await _champion_tour()
+	main.show_garden()
+	await _wait(0.5)
+	g = main.current
 	await _paint_by_number()
+
+
+func _champion_tour() -> void:
+	var keep_stats: Dictionary = Game.data.stats.duplicate(true)
+	var keep_settings: Dictionary = Game.data.settings.duplicate(true)
+	Game.data.settings.tables = [2, 10, 5, 3, 4, 6, 8, 7, 9, 11]
+	for f in range(1, 13):
+		Game.data.stats["mul:5:%d" % f] = {"right": 2, "wrong": 0, "streak": 2, "fast": 2}
+		if f <= 9:
+			Game.data.stats["mul:3:%d" % f] = {"right": 2, "wrong": 0, "streak": 2, "fast": 2}
+	main.show_menu()
+	await _wait(0.8)
+	await _shot("7c_menu_champions")
+	main.show_practice("champ:5")
+	await _wait(1.0)
+	await _shot("18_challenge_intro")
+	await _wait(3.8)
+	var ps: Control = main.current
+	_expect(ps.problems.size() == 12, "challenge has 12 problems")
+	await _shot("18b_challenge_problem")
+	ps._champion(5)
+	_expect(Game.is_champion(5), "won the 5 challenge")
+	await _wait(2.3)
+	await _shot("18c_party_fanfare")
+	await _wait(5.5)
+	_expect(Game.cat_wear().get("outfit", "") == "champ_5", "party puts the outfit on")
+	await _shot("18d_party_outfit")
+	await _wait(2.5)
+	await _shot("18e_party_done")
+	Game.data.stats = keep_stats
+	Game.data.settings = keep_settings
 
 
 ## Paint by number: every part has room for a number, wrong flowers don't count,

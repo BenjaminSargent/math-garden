@@ -33,7 +33,27 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
     the rows out loud: 3, 6, 9, 12.
   - **Busy Bees (+)**: bees in ten-frames; the second group flies in and we count on.
   - **Bunny Snacks (−)**: the bunny eats some carrots; count what's left.
-  - **Garden Mix**, or one times table at a time (each shows 0-3 stars).
+  - **Garden Mix**, or one times table at a time (×2 to ×12, each fact up to ×12).
+- **Times-table champions.** A fact is *fluent* once she gets it right on the first try,
+  within 6 seconds, twice in a row (3 × 7 and 7 × 3 count as one fact; the 6 seconds
+  include Biscuit reading it out). Each table's tile shows a star for every 4 of its 12
+  facts she knows fluently. At 3 stars the tile turns pink and sparkles: **Challenge!**
+  That's all 12 facts, shuffled, with no counting help. All 12 right on the first try
+  makes her that table's champion: a drumroll, fireworks and a fanfare, then Biscuit
+  spins into a champion outfit made for that number. The tile turns gold with a crown.
+  The outfits live in the wardrobe's gold Champion tab:
+
+  | Table | Outfit | Table | Outfit |
+  |---|---|---|---|
+  | ×2 | Twin Star Bows | ×8 | Octopus Hat (8 arms) |
+  | ×3 | Triple Scoop Hat | ×9 | Nine Lives Bell |
+  | ×4 | Lucky Clover Crown | ×10 | Perfect Ten Crown (10 jewels) |
+  | ×5 | Starfish Princess (tiara + shell necklace) | ×11 | Team Captain (sweatband + team scarf) |
+  | ×6 | Honeybee (wings + antennae) | ×12 | Midnight Star (starry cape + clock tiara) |
+  | ×7 | Rainbow Cape (7 colors) | | |
+
+  Their art is PixelLab, kept in `assets_src/champ/`; `tools/import_champ.gd` trims it into
+  `assets/art/`. `tools/wear_sheet.gd -- champ` draws Biscuit in all of them to check the fit.
   - **Story Time**: a round of story problems ("Biscuit plants 4 rows of tulips. Each row
     has 6 tulips. How many tulips does she plant?"). The picture stays hidden until she taps
     **Show me** or gets one wrong. Locked until she's ready (× up to 10 with ×2, ×5, ×10, or

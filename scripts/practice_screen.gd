@@ -6,6 +6,7 @@ signal go_garden
 signal play_again(mode: String)
 
 const ProblemVisual := preload("res://scripts/problem_visual.gd")
+const ChampionParty := preload("res://scripts/champion_party.gd")
 const ANSWER_COLORS := [Color("#ff7a59"), Color("#4c9aff"), Color("#9b5de5"), Color("#00b894")]
 
 const HEAR_MAX := 5  # taps allowed in HEAR_WINDOW seconds
@@ -57,6 +58,20 @@ func start(round_mode: String) -> void:
 	streak = 0
 	_results = []
 	_round_start = t
+	if mode.begins_with("champ:"):
+		# The Challenge: a big hello first, then the 12 facts.
+		var table := int(mode.split(":")[1])
+		_seed_label.text = str(Game.data.seeds)
+		_help.visible = false
+		_show_praise("×%d Challenge!" % table, Color("#fff4a3"), Color("#e8436b"), 84)
+		_cat.react("wave", 2.5)
+		Game.play("unlock")
+		Game.say(Game.line_challenge_start(table))
+		busy = true
+		get_tree().create_timer(4.2).timeout.connect(func() -> void:
+			if is_inside_tree() and index == 0:
+				_show_current())
+		return
 	_show_current()
 
 
@@ -181,7 +196,7 @@ func _draw_progress(ci: Control, tt: float) -> void:
 	var n := problems.size()
 	if n == 0:
 		return
-	var gap := 62.0
+	var gap := minf(62.0, 400.0 / maxf(1.0, n - 1))
 	var x0 := ci.size.x / 2 - gap * (n - 1) / 2
 	for i in n:
 		var c := Vector2(x0 + i * gap, 30)
@@ -222,6 +237,7 @@ func _show_current() -> void:
 		_story.visible = false
 	_seed_label.text = str(Game.data.seeds)
 	_help.disabled = false
+	_help.visible = not mode.begins_with("champ:")
 	for c in _answers.get_children():
 		c.queue_free()
 	for i in p.choices.size():
@@ -390,7 +406,25 @@ func _finish_round() -> void:
 	Game.log_round(mode, first_try_count, problems.size(), t - _round_start)
 	Game.save_data()
 	_seed_label.text = str(Game.data.seeds)
+	if mode.begins_with("champ:") and first_try_count == problems.size():
+		_champion(int(mode.split(":")[1]))
+		return
 	_show_summary(unlock, rewards)
+
+
+## She won a Challenge: she's a champion, and Biscuit gets her outfit at the party.
+func _champion(table: int) -> void:
+	Game.make_champion(table)
+	Game.save_data()
+	for c in _answers.get_children():
+		c.queue_free()
+	_visual.visible = false
+	_question.text = ""
+	_words.text = ""
+	_cat.visible = false
+	var party := ChampionParty.make(table)
+	add_child(party)
+	party.done.connect(func() -> void: go_garden.emit())
 
 
 func _show_summary(unlock: String, rewards: Array) -> void:
@@ -425,7 +459,7 @@ func _show_summary(unlock: String, rewards: Array) -> void:
 	box.add_child(Game.label("Every one right on the first try!" if first_try_count == total
 		else "%d out of %d right on the first try" % [first_try_count, total], 30, Color("#2b4a6b"), Color.WHITE))
 	var marks := Doodle.make(func(ci: Control, tt: float) -> void:
-		var gap := 64.0
+		var gap := minf(64.0, 560.0 / maxf(1.0, _results.size() - 1))
 		var x0 := ci.size.x / 2 - gap * (_results.size() - 1) / 2
 		for i in _results.size():
 			var c := Vector2(x0 + i * gap, ci.size.y / 2)
@@ -448,6 +482,8 @@ func _show_summary(unlock: String, rewards: Array) -> void:
 		rem.custom_minimum_size = Vector2(600, 0)
 		box.add_child(rem)
 	var lines: Array = [Game.line_seeds(seeds_earned), Game.line_first_try(first_try_count, total)]
+	if mode.begins_with("champ:"):
+		lines = [Game.line_challenge_close(first_try_count)]
 	var news := HBoxContainer.new()
 	news.alignment = BoxContainer.ALIGNMENT_CENTER
 	news.add_theme_constant_override("separation", 30)
@@ -488,7 +524,8 @@ func _show_summary(unlock: String, rewards: Array) -> void:
 		Game.play("tap")
 		go_garden.emit())
 	row.add_child(garden)
-	var again := Game.button("Play Again", Color("#4c9aff"), 34, Vector2(250, 90))
+	var again := Game.button("Try Again" if mode.begins_with("champ:") else "Play Again", Color("#4c9aff"), 34,
+		Vector2(250, 90))
 	again.pressed.connect(func() -> void:
 		Game.play("tap")
 		play_again.emit(mode))
