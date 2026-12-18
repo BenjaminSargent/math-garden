@@ -1,5 +1,5 @@
 extends Control
-## Pick what to practise: flower rows (×), bees (+), bunny snacks (−), a mix,
+## Pick what to practise: flower rows (×), bees (+), bunny snacks (−), picnic share (÷), a mix,
 ## or one times table. Each times table shows 0-3 stars for how well she knows it.
 
 signal go_garden
@@ -37,13 +37,14 @@ func _build() -> void:
 
 	var cards := HBoxContainer.new()
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards.add_theme_constant_override("separation", 14)
-	Game.place(cards, Control.PRESET_CENTER_TOP, Vector2(-490, 190), Vector2(980, 280))
+	cards.add_theme_constant_override("separation", 10)
+	Game.place(cards, Control.PRESET_CENTER_TOP, Vector2(-500, 190), Vector2(1000, 280))
 	add_child(cards)
 	cards.add_child(_card("Flower Rows", "×", Color("#ff7a59"), "mul", _icon_mul))
 	cards.add_child(_card("Busy Bees", "+", Color("#f0a500"), "add", _icon_add))
 	cards.add_child(_card("Bunny Snacks", "−", Color("#4c9aff"), "sub", _icon_sub))
-	cards.add_child(_card("Garden Mix", "× + −", Color("#9b5de5"), "mix", _icon_mix))
+	cards.add_child(_card("Picnic Share", "÷", Color("#26a69a"), "div", _icon_div))
+	cards.add_child(_card("Garden Mix", "× + − ÷" if Game.div_in_mix() else "× + −", Color("#9b5de5"), "mix", _icon_mix))
 	cards.add_child(_card("Story Time", "Aa", Color("#e05297"), "story", _icon_story))
 
 	# Biscuit waves from on top of the last card.
@@ -74,16 +75,18 @@ func _card(title: String, sign: String, col: Color, mode: String, icon: Callable
 	var locked := mode == "story" and not Game.stories_ready()
 	if locked:
 		col = Color("#9aa5ad")
-	var b := Game.button("", col, 30, Vector2(184, 280))
+	var b := Game.button("", col, 30, Vector2(158, 280))
 	b.add_theme_stylebox_override("normal", Game.style(col, 34, 6, Color.WHITE))
 	var art := Doodle.make(icon)
 	Game.place(art, Control.PRESET_TOP_WIDE, Vector2(0, 14), Vector2(0, 150))
+	art.pivot_offset = Vector2(79, 75)
+	art.scale = Vector2(0.84, 0.84)  # six cards: the pictures shrink a little to fit
 	b.add_child(art)
-	var s := Game.label(sign, 44, Color.WHITE, col.darkened(0.45))
+	var s := Game.label(sign, 44 if sign.length() < 6 else 36, Color.WHITE, col.darkened(0.45))
 	Game.place(s, Control.PRESET_BOTTOM_WIDE, Vector2(0, -118), Vector2(0, 54))
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(s)
-	var l := Game.label(title, 27, Color.WHITE, col.darkened(0.45))
+	var l := Game.label(title, 22, Color.WHITE, col.darkened(0.45))
 	Game.place(l, Control.PRESET_BOTTOM_WIDE, Vector2(0, -64), Vector2(0, 48))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(l)
@@ -201,6 +204,21 @@ func _icon_sub(ci: Control, tt: float) -> void:
 	for i in 3:
 		Art.carrot(ci, c + Vector2(-60 + i * 34, -20), 1.1, 1.0 if i == 2 else 0.0)
 	Art.bunny(ci, c + Vector2(40, 64), 1.5, Color("#f4efe9"), fmod(tt * 0.8, 1.0))
+
+
+func _icon_div(ci: Control, tt: float) -> void:
+	var c := ci.size / 2 + Vector2(0, 20)
+	# Two bunnies, each with a plate of three strawberries: shared fairly.
+	for side in [-1, 1]:
+		var pc := c + Vector2(side * 36, 0)
+		Art.bunny(ci, pc + Vector2(0, 6), 0.8, Color("#f4efe9"), fmod(tt * 0.7 + (0.5 if side > 0 else 0.0), 1.0) * 0.3)
+		Art.ellipse(ci, pc + Vector2(0, 14), 34, 14, Color("#f48fb1"))
+		Art.ellipse(ci, pc + Vector2(0, 12), 30, 11, Color.WHITE)
+		for k in 3:
+			Art.sprite(ci, "picnic_berry", pc + Vector2((k - 1) * 15, 8 + sin(tt * 3 + k) * 1.5), 0.45,
+				Art.pivot("picnic_berry", Vector2(0.5, 0.5)))
+	Art.sprite(ci, "picnic_berry", c + Vector2(0, -58 + sin(tt * 2) * 4), 0.7,
+		Art.pivot("picnic_berry", Vector2(0.5, 0.5)))
 
 
 func _icon_mix(ci: Control, tt: float) -> void:

@@ -17,4 +17,6 @@ const INFO := {
 	"champ_7_cape": {"r":[4,5,56,86]},
 	"champ_8_hat": {"r":[4,9,56,46]},
 	"champ_9_bell": {"r":[0,1,9,15]},
+	"picnic_basket": {"r":[9,10,46,46]},
+	"picnic_berry": {"r":[7,4,34,40]},
 }

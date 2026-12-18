@@ -30,7 +30,7 @@ func _check_problems() -> void:
 			{"tables": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "max_factor": 12, "add_max": 100}]:
 		for k in settings:
 			Game.data.settings[k] = settings[k]
-		for mode in ["mul", "add", "sub", "mix", "table:3"]:
+		for mode in ["mul", "add", "sub", "div", "mix", "table:3"]:
 			for i in 300:
 				var round := Game.make_round(mode)
 				_expect(round.size() == Game.PROBLEMS_PER_ROUND, "round size")
@@ -40,12 +40,14 @@ func _check_problems() -> void:
 						"mul": _expect(ans == p.rows * p.cols, "mul answer %s" % p.key)
 						"add": _expect(ans == p.a + p.b and ans <= int(settings.add_max), "add %s" % p.key)
 						"sub": _expect(ans == p.a - p.b and ans >= 1, "sub %s" % p.key)
+						"div": _expect(ans == p.q and int(p.total) == p.t * p.q and Game.div_tables().has(int(p.t))
+							and ans <= int(Game.data.settings.div_max), "div %s" % p.key)
 					_expect(p.choices.size() == 4, "4 choices %s" % p.key)
 					_expect(p.choices.has(ans), "answer in choices %s" % p.key)
 					var uniq := {}
 					for c in p.choices:
 						uniq[c] = true
-						_expect(c >= 0, "no negative choice %s" % p.key)
+						_expect(c >= (1 if p.op == "div" else 0), "no negative choice %s" % p.key)
 					_expect(uniq.size() == 4, "unique choices %s %s" % [p.key, p.choices])
 					if mode == "table:3" and p.op == "mul":
 						_expect(p.key.begins_with("mul:3:"), "table filter %s" % p.key)
@@ -171,6 +173,43 @@ func _check_champions() -> void:
 			_expect(Cat.PLACE_SLOT.has(piece.place), "piece place " + str(piece.place))
 			_expect(not Art.info(piece.art).is_empty() and Art.tex(piece.art) != null, "outfit art " + str(piece.art))
 	print("champion checks done")
+	_check_division()
+
+
+## Division opens with 2, 5 and 10, then each table with 2 stars; three styles of question.
+func _check_division() -> void:
+	Game.data = Game.default_data()
+	Game.apply_levels()
+	_expect(Game.div_tables() == [2, 10, 5], "division starts with 2, 5 and 10: %s" % [Game.div_tables()])
+	_expect(int(Game.data.settings.div_max) == 5 and not Game.div_in_mix(), "division starts small")
+	for f in range(1, 9):
+		for k in 2:
+			Game.record(Game.problem_from_key("mul:3:%d" % f), true, [], 3.0)
+	_expect(Game.table_stars(3) == 2 and Game.div_tables().has(3), "2 stars on x3 opens division by 3")
+	var styles := {}
+	for i in 200:
+		var p := Game.problem_from_key("div:4:3")
+		styles[p.style] = true
+		_expect(p.answer == 3 and p.total == 12 and p.choices.has(3), "12 / 4 = 3")
+		match p.style:
+			"missing": _expect(p.ask == "4 × ? = 12" and p.solved == "4 × 3 = 12", "missing-number text")
+			_: _expect(p.ask == "12 ÷ 4 = ?" and p.solved == "12 ÷ 4 = 3", "division text")
+		_expect(Game.line_answer(p).contains("times"), "answer links back to times tables")
+	_expect(styles.size() == 3, "share, baskets and missing number all come up")
+	for i in 10:
+		Game.record(Game.problem_from_key("div:2:3"), true)
+	_expect(int(Game.data.adapt.div.level) == 1 and int(Game.data.settings.div_max) == 10, "division steps up")
+	_expect(Game.div_in_mix() and Game.story_ops().has("div"), "division joins the mix and stories")
+	var found := false
+	for i in 40:
+		for p in Game.make_round("mix"):
+			if p.op == "div":
+				found = true
+	_expect(found, "mix has division")
+	var sp := Game.problem_from_key("div:3:4")
+	Game.make_story(sp)
+	_expect(sp.story.contains("12") and sp.story.contains("3") and sp.style != "missing", "division story")
+	print("division checks done")
 
 
 func _shot(name: String) -> void:
@@ -273,15 +312,26 @@ func _tour() -> void:
 	await _wait(0.6)
 	await _shot("7b_menu")
 
-	for spec in [["mul:3:4", "8_mul"], ["add:7:5", "9_add"], ["sub:12:5", "10_sub"], ["mul:10:5", "11_mul_big"]]:
+	for spec in [["mul:3:4", "8_mul"], ["add:7:5", "9_add"], ["sub:12:5", "10_sub"], ["mul:10:5", "11_mul_big"],
+			["div:3:4:share", "11e_div_share"], ["div:4:3:group", "11f_div_group"],
+			["div:12:8:share", "11g_div_big"], ["div:5:6:missing", "11h_div_missing"]]:
 		main.show_practice("mix")
 		var ps: Control = main.current
-		ps.problems[0] = Game.problem_from_key(spec[0])
+		var key: String = spec[0]
+		if key.begins_with("div:"):
+			var bits := key.split(":")
+			key = ":".join(bits.slice(0, 3))
+			var dp := Game.problem_from_key(key)
+			dp.style = bits[3]
+			Game._div_texts(dp)
+			ps.problems[0] = dp
+		else:
+			ps.problems[0] = Game.problem_from_key(key)
 		ps._show_current()
 		await _wait(ps._visual.intro_length() + 0.3)
 		await _shot(spec[1])
 		ps._visual.start_count()
-		await _wait(6.0)
+		await _wait(6.0 if not key.begins_with("div:") else 0.95 * int(ps.problems[0].get("q", 1)) + 0.6)
 		await _shot(spec[1] + "_counted")
 
 	# Big adding and taking away: blocks, then lined up, then the steps.

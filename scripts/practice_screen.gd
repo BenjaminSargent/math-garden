@@ -228,12 +228,12 @@ func _show_current() -> void:
 		_story.text = p.story
 		_story.visible = true
 	else:
-		_question.text = p.text + " = ?"
+		_question.text = p.get("ask", p.text + " = ?")
 		_question.add_theme_font_size_override("font_size", 76)
 		_words.text = p.words
 		_visual.visible = true
 		_visual.offset_top = 206
-		_help.text = "Line them up" if Game.is_column(p) else "Help me count"
+		_help.text = _visual.help_label()
 		_story.visible = false
 	_seed_label.text = str(Game.data.seeds)
 	_help.disabled = false
@@ -293,7 +293,7 @@ func _show_story_picture() -> void:
 	_visual.offset_top = 290
 	_visual.show_problem(problems[index])
 	_visual.visible = true
-	_help.text = "Line them up" if _visual.is_column() else "Help me count"
+	_help.text = _visual.help_label()
 	_cat.react("think", 1.5)
 	Game.say(Game.CAT_SHOW_ME)
 
@@ -315,7 +315,7 @@ func _on_answer(b: Button, value: int) -> void:
 		_seed_pop(gain)
 		Game.boing(_seed_label.get_parent(), 0.3)
 		Game.play("correct")
-		_question.text = "%s = %d" % [p.text, p.answer]
+		_question.text = p.get("solved", "%s = %d" % [p.text, p.answer])
 		_question.add_theme_font_size_override("font_size", 76)
 		b.add_theme_stylebox_override("normal", Game.style(Color("#2ecc71"), 28, 6, Color("#fff4a3")))
 		b.add_theme_stylebox_override("disabled", Game.style(Color("#2ecc71"), 28, 6, Color("#fff4a3")))
@@ -340,9 +340,10 @@ func _on_answer(b: Button, value: int) -> void:
 		b.disabled = true
 		Game.wobble(b)
 		streak = 0
-		_show_praise(Game.COUNT_TOGETHER, Color("#ffffff"), Color("#4c9aff"), 52)
+		var together: String = Game.SHARE_TOGETHER if p.op == "div" else Game.COUNT_TOGETHER
+		_show_praise(together, Color("#ffffff"), Color("#4c9aff"), 52 if together.length() < 24 else 44)
 		_cat.react("encourage", 2.6)
-		Game.say([Game.CAT_TRY[Game.rand().randi_range(0, Game.CAT_TRY.size() - 1)], Game.COUNT_TOGETHER])
+		Game.say([Game.CAT_TRY[Game.rand().randi_range(0, Game.CAT_TRY.size() - 1)], together])
 		if _is_story() and not _story_help:
 			get_tree().create_timer(1.5).timeout.connect(func() -> void:
 				if is_inside_tree() and not busy:

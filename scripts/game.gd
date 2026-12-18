@@ -31,6 +31,12 @@ const MUL_LADDER := [
 	[[2, 10, 5, 3, 4, 6, 8, 7, 9], 12], [[2, 10, 5, 3, 4, 6, 8, 7, 9, 11], 12],
 	[[2, 10, 5, 3, 4, 6, 8, 7, 9, 11, 12], 12],
 ]
+## Division (Picnic Share): the biggest answer at each level. Sharing by 2, 5 and 10 is
+## open from the start; another table's division opens once it has DIV_STARS stars, so
+## division always builds on times tables she already knows.
+const DIV_LADDER := [5, 10, 12]
+const DIV_START := [2, 5, 10]
+const DIV_STARS := 2
 ## Times-table champions. A fact is fluent once she gets it right on the first try,
 ## within FLUENT_SECS, FLUENT_RUN times in a row (3 x 7 and 7 x 3 count as one fact).
 ## A table whose facts x1 to x12 are all fluent gets 3 stars and a Challenge: all 12
@@ -139,6 +145,7 @@ func default_data() -> Dictionary:
 			"mul": {"level": 0, "recent": []},
 			"add": {"level": 2, "recent": []},
 			"sub": {"level": 2, "recent": []},
+			"div": {"level": 0, "recent": []},
 			"story": {"level": 0, "recent": []},  # story problems: first-try results only
 		},
 		# For the grown-ups' report: every answer and every round, newest last.
@@ -155,6 +162,7 @@ func default_data() -> Dictionary:
 			"max_factor": 5,
 			"add_max": 20,
 			"sub_max": 20,
+			"div_max": 5,  # biggest answer in Picnic Share
 			"auto_level": true,  # adaptive difficulty
 			"story": "auto",  # story problems: "auto" (once she's ready), "on" or "off"
 			"voice": true,
@@ -188,7 +196,7 @@ func load_data() -> void:
 	# JSON numbers load as floats; counts and tables are used as ints.
 	for k in ["seeds", "rounds", "solved"]:
 		data[k] = int(data[k])
-	for skill in ["mul", "add", "sub", "story"]:
+	for skill in ["mul", "add", "sub", "div", "story"]:
 		if not data.adapt.has(skill):
 			data.adapt[skill] = default_data().adapt[skill]
 		data.adapt[skill].level = int(data.adapt[skill].level)
@@ -370,6 +378,8 @@ func make_round(mode: String) -> Array:
 	match mode:
 		"mix":
 			ops = ["mul", "mul", "mul", "add", "add", "sub"]
+			if div_in_mix():
+				ops[2] = "div"
 			ops.shuffle()
 		"story":
 			var ready := story_ops()
@@ -429,6 +439,11 @@ const STORIES := {
 		"Biscuit counts %d bees in the morning and %d bees in the afternoon. How many bees did she count in all?",
 		"There are %d bees in the hive and %d bees out in the garden. How many bees are there altogether?",
 	],
+	"div": [
+		"Biscuit has %d strawberries to share with %d friends. Everyone gets the same. How many strawberries does each friend get?",
+		"Biscuit picks %d strawberries and puts %d in each basket. How many baskets does she fill?",
+		"There are %d cookies at the picnic and %d bunnies. They share them fairly. How many cookies does each bunny get?",
+	],
 	"sub": [
 		"Biscuit grows %d carrots. The bunny eats %d of them. How many carrots are left?",
 		"There are %d carrots in the basket. Biscuit gives %d to the bunny. How many carrots are still in the basket?",
@@ -436,7 +451,7 @@ const STORIES := {
 	],
 }
 ## The skill level each kind of problem must reach before stories start (auto mode).
-const STORY_FROM := {"mul": 2, "add": 2, "sub": 2}
+const STORY_FROM := {"mul": 2, "add": 2, "sub": 2, "div": 1}
 
 
 ## Kinds of problem (mul, add, sub) that can be told as stories right now.
@@ -445,7 +460,7 @@ func story_ops() -> Array:
 	if mode == "off":
 		return []
 	var out: Array = []
-	for op in ["mul", "add", "sub"]:
+	for op in ["mul", "add", "sub", "div"]:
 		if mode == "on" or int(data.adapt[op].level) >= STORY_FROM[op]:
 			out.append(op)
 	return out
@@ -473,6 +488,7 @@ static func _storyable(p: Dictionary) -> bool:
 		"mul": return int(p.rows) >= 2 and int(p.cols) >= 2
 		"add": return int(p.a) >= 2 and int(p.b) >= 2
 		"sub": return int(p.a) >= 3 and int(p.b) >= 2
+		"div": return int(p.t) >= 2 and int(p.q) >= 2
 	return false
 
 
@@ -483,8 +499,12 @@ static func story_line(op: String, variant: int, a: int, b: int) -> String:
 ## Turns a problem into a story problem (same numbers and answer).
 func make_story(p: Dictionary) -> void:
 	var v := _rng.randi_range(0, STORIES[p.op].size() - 1)
-	var a: int = p.rows if p.op == "mul" else p.a
-	var b: int = p.cols if p.op == "mul" else p.b
+	var a: int = p.rows if p.op == "mul" else (p.total if p.op == "div" else p.a)
+	var b: int = p.cols if p.op == "mul" else (p.t if p.op == "div" else p.b)
+	if p.op == "div":
+		# "Show me" draws the story: baskets for the basket story, plates for sharing.
+		p.style = "group" if v == 1 else "share"
+		_div_texts(p)
 	p.story = story_line(p.op, v, a, b)
 	p.say = p.story
 
@@ -505,6 +525,8 @@ func make_problem(op: String) -> Dictionary:
 			return _make_sub()
 		"table":
 			return _make_mul([int(op.split(":")[1])], CHAMP_TOP)
+		"div":
+			return _make_div()
 		_:
 			return _make_mul(data.settings.tables)
 
@@ -525,6 +547,44 @@ func _make_mul(tables: Array, top := 0) -> Dictionary:
 			var w := maxf(0.25, 2.0 - streak * 0.5)
 			if f == 1:
 				w *= 0.4  # x1 facts are less interesting
+			weights.append(w)
+	var total := 0.0
+	for w in weights:
+		total += w
+	var r := _rng.randf() * total
+	for i in facts.size():
+		r -= weights[i]
+		if r <= 0.0:
+			return problem_from_key(facts[i])
+	return problem_from_key(facts[-1])
+
+
+## Tables she can divide by: 2, 5 and 10, then each table with DIV_STARS stars.
+func div_tables() -> Array:
+	var out: Array = []
+	for t in TABLE_ORDER:
+		if DIV_START.has(t) or table_stars(t) >= DIV_STARS or is_champion(t):
+			out.append(t)
+	return out
+
+
+## Division joins Garden Mix once she's moved up a level in Picnic Share.
+func div_in_mix() -> bool:
+	return int(data.adapt.div.level) >= 1
+
+
+func _make_div() -> Dictionary:
+	var top := int(data.settings.get("div_max", DIV_LADDER[0]))
+	var facts: Array = []
+	var weights: Array = []
+	for t in div_tables():
+		for q in range(1, top + 1):
+			var key := "div:%d:%d" % [t, q]
+			facts.append(key)
+			var st: Dictionary = data.stats.get(key, {})
+			var w := maxf(0.25, 2.0 - int(st.get("streak", 0)) * 0.5)
+			if q == 1:
+				w *= 0.4
 			weights.append(w)
 	var total := 0.0
 	for w in weights:
@@ -598,8 +658,45 @@ func problem_from_key(key: String) -> Dictionary:
 			p.text = "%d − %d" % [a, b]
 			p.words = "%d carrots. Bunny eats %d!" % [a, b]
 			p.say = line_sub(a, b)
+		"div":
+			# a is what we share by (or put in each basket), b the answer.
+			p.t = a
+			p.q = b
+			p.total = a * b
+			p.answer = b
+			# Share between plates, put into baskets, or the times table backwards.
+			var r := _rng.randf()
+			var missing := 0.3 if int(data.adapt.div.level) == 0 else 0.15
+			p.style = "missing" if r < missing else ("group" if r < missing + 0.35 else "share")
+			_div_texts(p)
 	p.choices = _choices(p)
 	return p
+
+
+## The words, question and spoken line for a division problem in its style.
+static func _div_texts(p: Dictionary) -> void:
+	var t: int = p.t
+	var q: int = p.q
+	var n: int = p.total
+	match p.style:
+		"missing":
+			p.text = "%d × ?" % t
+			p.ask = "%d × ? = %d" % [t, n]
+			p.solved = "%d × %d = %d" % [t, q, n]
+			p.words = "%d plates, %d strawberries in all" % [t, n]
+			p.say = line_div_missing(t, n)
+		"group":
+			p.text = "%d ÷ %d" % [n, t]
+			p.ask = p.text + " = ?"
+			p.solved = "%d ÷ %d = %d" % [n, t, q]
+			p.words = "%d strawberries, %d in each basket" % [n, t]
+			p.say = line_div_group(n, t)
+		_:
+			p.text = "%d ÷ %d" % [n, t]
+			p.ask = p.text + " = ?"
+			p.solved = "%d ÷ %d = %d" % [n, t, q]
+			p.words = "%d strawberries shared by %d friends" % [n, t]
+			p.say = line_div_share(n, t)
 
 
 func _choices(p: Dictionary) -> Array:
@@ -609,6 +706,8 @@ func _choices(p: Dictionary) -> Array:
 		"mul":
 			cands = [ans + p.cols, ans - p.cols, ans + p.rows, ans - p.rows,
 				ans + 1, ans - 1, p.rows + p.cols, ans + 2]
+		"div":
+			cands = [ans + 1, ans - 1, ans + 2, p.t, ans - 2, ans + 3, p.total - p.t]
 		_:
 			cands = [ans + 1, ans - 1, ans + 2, ans - 2, ans + 10, ans - 10, ans + 3]
 	cands.shuffle()
@@ -616,7 +715,7 @@ func _choices(p: Dictionary) -> Array:
 	for c in cands:
 		if out.size() >= 4:
 			break
-		if c >= 0 and not out.has(c):
+		if c >= (1 if p.op == "div" else 0) and not out.has(c):
 			out.append(c)
 	var n := 1
 	while out.size() < 4:
@@ -648,6 +747,11 @@ static func seeds_for(p: Dictionary) -> int:
 				n = mini(n, 2)  # ×1 and ×10 are quick
 			elif int(p.rows) in [2, 5] or int(p.cols) in [2, 5]:
 				n = mini(n, 3)  # so are ×2 and ×5
+		"div":
+			var tot: int = p.total
+			n = 1 + int(tot > 12) + int(tot > 25) + int(tot > 40) + int(tot > 60)
+			if int(p.t) in [1, 2, 5, 10]:
+				n = mini(n, 3)
 		"add":
 			var a: int = p.a
 			var b: int = p.b
@@ -734,7 +838,7 @@ func _adapt(skill: String, first_try: bool) -> void:
 		return
 	var right := recent.count(true)
 	var acc := float(right) / recent.size()
-	var top := (MUL_LADDER.size() if skill == "mul" else RANGE_LADDER.size()) - 1
+	var top := (MUL_LADDER.size() if skill == "mul" else (DIV_LADDER.size() if skill == "div" else RANGE_LADDER.size())) - 1
 	var level := int(a.level)
 	if acc >= ADAPT_UP and level < top:
 		a.level = level + 1
@@ -755,6 +859,7 @@ func apply_levels() -> void:
 	data.settings.max_factor = rung[1]
 	data.settings.add_max = RANGE_LADDER[clampi(int(data.adapt.add.level), 0, RANGE_LADDER.size() - 1)]
 	data.settings.sub_max = RANGE_LADDER[clampi(int(data.adapt.sub.level), 0, RANGE_LADDER.size() - 1)]
+	data.settings.div_max = DIV_LADDER[clampi(int(data.adapt.div.level), 0, DIV_LADDER.size() - 1)]
 
 
 ## When a grown-up turns auto back on, carry on from whatever they had set.
@@ -777,6 +882,12 @@ func levels_from_settings() -> void:
 		data.adapt[skill].level = lv
 		data.adapt[skill].recent = []
 	data.adapt.mul.recent = []
+	var dv := 0
+	for i in DIV_LADDER.size():
+		if DIV_LADDER[i] <= int(data.settings.get("div_max", DIV_LADDER[0])):
+			dv = i
+	data.adapt.div.level = dv
+	data.adapt.div.recent = []
 
 
 ## Whether she knows t x f (or f x t) fluently: right, quickly, FLUENT_RUN times in a row.
@@ -925,6 +1036,7 @@ func _on_voice_finished() -> void:
 const SAMPLE_LINE := "Hi! Let's grow a garden. 3 rows of 4 is 12!"
 const COUNT_TOGETHER := "Let's count together!"
 const SO_WHAT := "So, what's the answer?"
+const SHARE_TOGETHER := "Let's share them out together!"
 const OUT_OF_SEEDS := "Out of seeds! Tap Grow Seeds to get more."
 const DIG_DONE := "This picture is finished! You can still move things around."
 const SIZE_WORDS := ["Small", "Medium", "Big", "Giant"]
@@ -961,8 +1073,24 @@ static func line_sub(a: int, b: int) -> String:
 	return "%d carrots. Bunny eats %d. What is %d minus %d?" % [a, b, a, b]
 
 
+static func line_div_share(n: int, t: int) -> String:
+	return "%d strawberries, shared by %d friends. What is %d divided by %d?" % [n, t, n, t]
+
+
+static func line_div_group(n: int, t: int) -> String:
+	return "%d strawberries, %d in each basket. How many baskets? What is %d divided by %d?" % [n, t, n, t]
+
+
+static func line_div_missing(t: int, n: int) -> String:
+	return "%d plates, and %d strawberries in all. %d times what makes %d?" % [t, n, t, n]
+
+
 static func line_answer(p: Dictionary) -> String:
 	match p.op:
+		"div":
+			if p.get("style", "") == "missing":
+				return "%d times %d equals %d! So %d divided by %d is %d." % [p.t, p.q, p.total, p.total, p.t, p.q]
+			return "%d divided by %d equals %d! Because %d times %d is %d." % [p.total, p.t, p.q, p.t, p.q, p.total]
 		"mul": return "%d times %d equals %d!" % [p.rows, p.cols, p.answer]
 		"add": return "%d plus %d equals %d!" % [p.a, p.b, p.answer]
 		_: return "%d minus %d equals %d!" % [p.a, p.b, p.answer]

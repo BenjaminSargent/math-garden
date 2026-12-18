@@ -16,7 +16,7 @@ const NONE := Color("#e6e2da")
 const INK := Color("#2b2d42")
 const SOFT := Color("#4a5a6a")
 const MODE_NAMES := {"mul": "Flower Rows (×)", "add": "Busy Bees (+)", "sub": "Bunny Snacks (−)",
-	"mix": "Garden Mix", "story": "Story Time"}
+	"div": "Picnic Share (÷)", "mix": "Garden Mix", "story": "Story Time"}
 const WEEKDAYS := ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -179,6 +179,13 @@ static func slip(key: String, w: int) -> String:
 	var a := int(p[1])
 	var b := int(p[2])
 	match p[0]:
+		"div":
+			if w == a and a != b:
+				return "picked the number shared by"
+			if w == a * b - a:
+				return "took away instead of sharing"
+			if absi(w - b) == 1:
+				return "one off"
 		"mul":
 			var ans := a * b
 			if w == a + b:
@@ -214,6 +221,7 @@ static func fact_text(key: String) -> String:
 	var b := int(p[2])
 	match p[0]:
 		"mul": return "%d × %d = %d" % [a, b, a * b]
+		"div": return "%d ÷ %d = %d" % [a * b, a, b]
 		"add": return "%d + %d = %d" % [a, b, a + b]
 		_: return "%d − %d = %d" % [a, b, a - b]
 
@@ -311,9 +319,10 @@ func _skills_table() -> GridContainer:
 		"mul": "×%s up to ×%d" % [",".join(mul_tables.map(func(x: int) -> String: return str(x))), int(s.max_factor)],
 		"add": "up to %d" % int(s.add_max),
 		"sub": "up to %d" % int(s.get("sub_max", 20)),
+		"div": "÷%s, answers to %d" % [",".join(Game.div_tables().map(func(x: int) -> String: return str(x))), int(s.get("div_max", 5))],
 		"story": "%d per round" % Game.stories_per_round() if Game.stories_ready() else "not yet",
 	}
-	for skill in ["mul", "add", "sub", "story"]:
+	for skill in ["mul", "add", "sub", "div", "story"]:
 		var wr := 0
 		var wn := 0
 		for e: Dictionary in week:
@@ -335,7 +344,7 @@ func _skills_table() -> GridContainer:
 				if _op(k) == skill:
 					ar += int(Game.data.stats[k].right)
 					an += int(Game.data.stats[k].right) + int(Game.data.stats[k].wrong)
-		var name: String = {"mul": "Times tables", "add": "Adding", "sub": "Taking away", "story": "Story problems"}[skill]
+		var name: String = {"mul": "Times tables", "add": "Adding", "sub": "Taking away", "div": "Sharing (÷)", "story": "Story problems"}[skill]
 		for cell in [name, levels[skill], "%s  (%d)" % [_pct(wr, wn), wn], _pct(ar, an), str(an)]:
 			grid.add_child(_text(cell, 22, INK))
 	return grid

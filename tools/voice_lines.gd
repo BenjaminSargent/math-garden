@@ -16,6 +16,15 @@ func _initialize() -> void:
 		for c in range(1, 13):
 			add.call(G.line_mul(r, c))
 			add.call(G.line_answer({"op": "mul", "rows": r, "cols": c, "answer": r * c}))
+	# Division: the questions in pieces, the answers (with their times-table link) whole.
+	for t in range(1, 13):
+		for q in range(1, 13):
+			add_pieces.call(G.line_div_share(t * q, t))
+			add_pieces.call(G.line_div_group(t * q, t))
+			add_pieces.call(G.line_div_missing(t, t * q))
+			for style in ["share", "missing"]:
+				add.call(G.line_answer({"op": "div", "t": t, "q": q, "total": t * q, "answer": q, "style": style}))
+	add.call(G.SHARE_TOGETHER)
 	for a in range(1, 101):
 		for b in range(1, 101):
 			var small := a + b <= 20

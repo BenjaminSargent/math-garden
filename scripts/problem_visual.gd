@@ -3,6 +3,9 @@ extends Control
 ##   multiply: rows of flowers in planter boxes (an array), counted by rows: 4, 8, 12
 ##   add:      bees in ten-frames; the second group flies in, then we "count on"
 ##   subtract: carrots in ten-frames; the bunny nibbles some, then we count what's left
+##   divide:   a pile of strawberries on a picnic blanket. Sharing: one plate per friend,
+##             and "Help me share" hands them out a round at a time (one to each plate),
+##             counting the rounds. Baskets: fill one basket at a time, counting baskets.
 ##   big adding / taking away (Game.is_column): tens-and-ones blocks. The hint first lines
 ##   the numbers up in columns ("Line them up"), then works it out ones first, then tens,
 ##   with the blocks moving along: ones join up, 10 ones bundle into a ten (carry), a ten
@@ -23,6 +26,8 @@ var col_stage := 0
 var _phases: Array = []  # [{kind, dur, col, say}]
 var _states: Array = []  # block/column state before each phase, plus the final one
 var _steps_at := 0.0
+## Division: how many rounds (sharing) or baskets have been handed out, 0..answer.
+var deal := 0.0
 
 
 func _ready() -> void:
@@ -36,6 +41,7 @@ func show_problem(p: Dictionary) -> void:
 	lit.clear()
 	counting = false
 	col_stage = 0
+	deal = 0.0
 	_phases = []
 	_states = []
 	if _count_tw:
@@ -76,6 +82,8 @@ func intro_length() -> float:
 			return 0.3 + problem.a * 0.05 + 0.5 + problem.b * 0.12 + 0.6
 		"sub":
 			return 0.3 + problem.a * 0.05 + 0.4 + problem.b * 0.45 + 0.3
+		"div":
+			return 0.2 + problem.total * 0.012 + 0.6
 	return 0.0
 
 
@@ -91,6 +99,16 @@ func start_count() -> void:
 	_count_tw = create_tween()
 	if t < intro_length():
 		t = intro_length()
+	if problem.op == "div":
+		# One round (or one basket) at a time, counting as we go.
+		for s in int(problem.q):
+			_count_tw.tween_property(self, "deal", float(s + 1), 0.5).set_trans(Tween.TRANS_SINE)
+			_count_tw.tween_callback(_div_step.bind(s))
+			_count_tw.tween_interval(0.45)
+		_count_tw.tween_callback(func() -> void:
+			counting = false
+			count_done.emit())
+		return
 	var steps: Array = []  # [index, label]
 	match problem.op:
 		"mul":
@@ -115,6 +133,12 @@ func start_count() -> void:
 		count_done.emit())
 
 
+func _div_step(s: int) -> void:
+	bubbles[s] = str(s + 1)
+	Game.play("tick", pow(2.0, minf(s, 14) / 12.0))
+	Game.say(str(s + 1))
+
+
 func _count_step(index: int, text: String, n: int, start_word: bool) -> void:
 	bubbles[index] = text
 	lit[index] = true
@@ -137,6 +161,8 @@ func _draw() -> void:
 			_draw_add()
 		"sub":
 			_draw_sub()
+		"div":
+			_draw_div()
 
 
 func _bubble(c: Vector2, text: String, col := Color("#ff7a59")) -> void:
@@ -287,10 +313,133 @@ func _draw_sub() -> void:
 		_bubble(lay.pts[idx] + Vector2(0, dy), bubbles[idx], Color("#ff8c42"))
 
 
+# ------------------------------------------------------------------ division
+
+const BLANKET := Color("#ff8fa3")
+
+
+## Where everything goes: the pile up top, plates or baskets on the blanket below.
+func _div_layout() -> Dictionary:
+	var n: int = problem.total
+	var tt: int = problem.t
+	var q: int = problem.q
+	var share: bool = problem.get("style", "share") != "group"
+	var pile_h := size.y * 0.32
+	# The pile: as square a block as fits.
+	var pc := clampi(ceili(sqrt(n * (size.x - 60) / pile_h)), 1, n)
+	var pr := ceili(float(n) / pc)
+	var cell := minf(44.0, minf((size.x - 60) / pc, (pile_h - 10) / pr))
+	var pile_o := Vector2((size.x - pc * cell) / 2, 6 + (pile_h - pr * cell) / 2)
+	var pile: Array = []
+	for i in n:
+		pile.append(pile_o + Vector2((i % pc + 0.5) * cell, (i / pc + 0.5) * cell))
+	# The holders: a plate for each friend, or a basket for each group.
+	var holders := tt if share else q
+	var per := holders if holders <= 6 else ceili(holders / 2.0)
+	var rows := ceili(float(holders) / per)
+	# Clear of the hint button in the bottom corner.
+	var area := Rect2(20, pile_h + 10, size.x - 40, size.y - pile_h - 72)
+	var hw := minf(170.0, area.size.x / per)
+	var hh := area.size.y / rows
+	var spots: Array = []  # holder centres
+	for h in holders:
+		var row := h / per
+		var in_row := mini(per, holders - row * per)
+		var x0 := area.position.x + (area.size.x - in_row * hw) / 2
+		spots.append(Vector2(x0 + (h % per + 0.5) * hw, area.position.y + (row + 0.58) * hh))
+	# What each holder holds: q per plate, or tt per basket, in a little block.
+	var inside := q if share else tt
+	var ic := clampi(ceili(sqrt(inside * 1.6)), 1, inside)
+	var ir := ceili(float(inside) / ic)
+	var icell := minf(cell, minf(hw * 0.72 / ic, hh * 0.62 / ir))
+	var goal: Array = []
+	for i in n:
+		var h := i % tt if share else i / tt
+		var k := i / tt if share else i % tt
+		var c: Vector2 = spots[h]
+		# On a plate: in the middle. In a basket: heaped in its mouth.
+		var basket_h := minf(hw * 0.8, hh * 0.75)
+		var lift := icell * 0.25 if share else -(hh * 0.38 - basket_h * 0.42) + (ir - 1) * icell * 0.5
+		goal.append(c + Vector2((k % ic - (ic - 1) / 2.0) * icell, (k / ic - (ir - 1) / 2.0) * icell - lift))
+	return {"pile": pile, "cell": cell, "goal": goal, "icell": icell, "spots": spots, "hw": hw,
+		"hh": hh, "share": share, "area": area}
+
+
+func _draw_div() -> void:
+	var lay := _div_layout()
+	var n: int = problem.total
+	var tt: int = problem.t
+	var share: bool = lay.share
+	var area: Rect2 = lay.area
+	var hw: float = lay.hw
+	var hh: float = lay.hh
+	# A gingham picnic blanket under the plates.
+	var sq := 26.0
+	draw_style_box(Game.style(Color("#fff1f3"), 18), area.grow(6))
+	for yy in ceili(area.size.y / sq):
+		for xx in ceili(area.size.x / sq):
+			var r := Rect2(area.position + Vector2(xx, yy) * sq, Vector2(sq, sq)).intersection(area)
+			if (xx + yy) % 2 == 0 and r.has_area():
+				draw_rect(r, Color(BLANKET, 0.28))
+	var shown := clampf((t - 0.2 - n * 0.012) / 0.4, 0.0, 1.0)
+	for h in (lay.spots as Array).size():
+		var c: Vector2 = lay.spots[h]
+		if share:
+			# A friend behind every plate.
+			var bs := minf(hw, hh) / 95.0
+			Art.bunny(self, c + Vector2(0, -hh * 0.12), bs * shown, Color("#f4efe9"), 0.0)
+			Art.ellipse(self, c + Vector2(0, 4), hw * 0.44 * shown, hh * 0.3 * shown, Color("#f48fb1"))
+			Art.ellipse(self, c + Vector2(0, 1), hw * 0.4 * shown, hh * 0.26 * shown, Color.WHITE)
+			Art.ellipse(self, c + Vector2(0, 2), hw * 0.3 * shown, hh * 0.18 * shown, Color("#fdf0f4"))
+		else:
+			# Baskets appear one at a time as they're filled.
+			var g := clampf(deal - h + 0.6, 0.0, 1.0)
+			if g > 0.0:
+				var bk := minf(hw * 0.8, hh * 0.75) / 46.0
+				Art.sprite(self, "picnic_basket", c + Vector2(0, hh * 0.38), bk * g,
+					Art.pivot("picnic_basket", Vector2(0.5, 1.0)))
+	var bk_berry: float = lay.cell / 40.0
+	var ik: float = lay.icell / 40.0
+	for i in n:
+		var pop := clampf((t - 0.2 - i * 0.012) / 0.2, 0.0, 1.0)
+		if pop <= 0.0:
+			continue
+		var step := i / tt
+		var k := clampf(deal - step, 0.0, 1.0)
+		# Within a round, plates fill left to right.
+		if share:
+			k = clampf((deal - step) * 1.4 - (i % tt) * 0.4 / tt, 0.0, 1.0)
+		var a: Vector2 = lay.pile[i]
+		var b: Vector2 = lay.goal[i]
+		var pos := a.lerp(b, ease(k, -2.0)) + Vector2(0, -sin(k * PI) * 50)
+		var sc := lerpf(bk_berry, ik, k) * pop
+		Art.sprite(self, "picnic_berry", pos, sc, Art.pivot("picnic_berry", Vector2(0.5, 0.5)))
+	for s in bubbles:
+		if share and s != bubbles.size() - 1:
+			continue  # the plates show the latest count
+		if share:
+			# Every plate shows how many it has now (or just the first when there are lots).
+			for h in (tt if tt <= 6 else 1):
+				var c: Vector2 = lay.spots[h]
+				_bubble(c + Vector2(hw * 0.38, -hh * 0.36), bubbles[s], Color("#e0527c"))
+		else:
+			var c: Vector2 = lay.spots[s]
+			_bubble(c + Vector2(hw * 0.42, hh * 0.1), bubbles[s], Color("#b5762f"))
+
+
 # ------------------------------------------------------------------ columns
 
 func is_column() -> bool:
 	return Game.is_column(problem)
+
+
+## The hint button's words for this problem.
+func help_label() -> String:
+	if is_column():
+		return "Line them up"
+	if problem.get("op", "") == "div":
+		return "Fill baskets" if problem.get("style", "") == "group" else "Help me share"
+	return "Help me count"
 
 
 ## The hint button's next step for a column problem. Returns the button's new label.

@@ -34,6 +34,15 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
   - **Busy Bees (+)**: bees in ten-frames; the second group flies in and we count on.
   - **Bunny Snacks (−)**: the bunny eats some carrots; count what's left.
   - **Garden Mix**, or one times table at a time (×2 to ×12, each fact up to ×12).
+- **Picnic Share (÷).** Division the way it's taught in 2nd–3rd grade: strawberries
+  *shared* between bunny friends on plates ("Help me share" hands them out a round at a
+  time, one to each plate), or put into *baskets* of a set size ("Fill baskets"), plus the
+  times table backwards ("5 × ? = 30"). Every answer links back: "12 divided by 3 equals 4!
+  Because 3 times 4 is 12." Dividing by 2, 5 and 10 is open from the start; another
+  table's division opens once that times table has 2 stars. Answers go up to 5, then 10,
+  then 12 as she gets good; after the first step up, division joins Garden Mix and story
+  problems. No remainders yet. The strawberry and basket are PixelLab art in
+  `assets_src/picnic/`.
 - **Times-table champions.** A fact is *fluent* once she gets it right on the first try,
   within 6 seconds, twice in a row (3 × 7 and 7 × 3 count as one fact; the 6 seconds
   include Biscuit reading it out). Each table's tile shows a star for every 4 of its 12

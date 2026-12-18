@@ -1,11 +1,12 @@
 extends SceneTree
-## Brings the champion outfits' PixelLab art (assets_src/champ/*.png) into the game:
+## Brings the champion outfits' and the picnic's PixelLab art (assets_src/champ/*.png,
+## assets_src/picnic/*.png) into the game:
 ##   Godot --headless --path ~/math-garden --script res://tools/import_champ.gd
 ## Some pieces are trimmed first (CROP: keep only that box; NO_RED: drop the red collar
 ## around the lucky bell, which the game draws as a ribbon). Writes assets/art/<id>.png
 ## and scripts/champ_info.gd with each one's content box.
 
-const SRC := "res://assets_src/champ/"
+const SRCS := ["res://assets_src/champ/", "res://assets_src/picnic/"]
 const CROP := {
 	"champ_3_hat": Rect2i(0, 0, 64, 40),  # the three scoops and cherry, not the cone
 	"champ_9_bell": Rect2i(11, 13, 11, 17),  # just the bell
@@ -19,12 +20,15 @@ const RED_BAND := {"champ_11_band": Rect2i(24, 20, 17, 23)}
 func _init() -> void:
 	var info := {}
 	var names: Array = []
-	for f in DirAccess.get_files_at(SRC):
-		if f.ends_with(".png"):
-			names.append(f.get_basename())
+	var dir_of := {}
+	for src: String in SRCS:
+		for f in DirAccess.get_files_at(src):
+			if f.ends_with(".png"):
+				names.append(f.get_basename())
+				dir_of[f.get_basename()] = src
 	names.sort()
 	for id: String in names:
-		var img := Image.load_from_file(ProjectSettings.globalize_path(SRC + id + ".png"))
+		var img := Image.load_from_file(ProjectSettings.globalize_path(dir_of[id] + id + ".png"))
 		img.convert(Image.FORMAT_RGBA8)
 		if CROP.has(id):
 			img = img.get_region(CROP[id])
