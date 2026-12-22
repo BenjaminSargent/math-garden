@@ -3,3 +3,5 @@
 /voice-samples/
 shot_*.png
 shot_*.png.import
+.env
+.DS_Store

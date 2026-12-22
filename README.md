@@ -92,8 +92,8 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
   (borrow) and the bunny nibbles what's taken away. A wrong answer shows the steps.
 - A wrong answer never scolds: the button wobbles and the picture counts it out with her.
   Problems she missed come back more often later.
-- Problems are read aloud by a recorded voice built into the game ("Isabella", a British
-  voice from the open-source Kokoro TTS model), so it sounds the same on every device.
+- Problems are read aloud by a recorded voice built into the game ("Ruby Roo", an
+  Australian voice from ElevenLabs, the same Biscuit as in Biscuit's Road Trip), so it sounds the same on every device.
 
 ## Biscuit
 Biscuit, a cat girl designed by Penny (pink hair and cat ears, red dress, fluffy tail), gardens alongside her. She is animated pixel art made with
@@ -166,9 +166,12 @@ text in `scripts/game.gd`, or to switch voices:
 ```bash
 cd ~/math-garden
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tools/voice_lines.gd
-build/voice-env/bin/python tools/make_voice.py bf_isabella
+build/voice-env/bin/python tools/make_voice.py --dry-run   # how many lines and credits
+build/voice-env/bin/python tools/make_voice.py
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import
 ```
+It needs `ELEVENLABS_API_KEY` (environment, `.env`, or `~/spelling-road/.env`; never commit it).
+A full re-record is about 34,000 credits, most of a month on the Starter plan.
 Lines without their own clip are stitched together from number and word pieces.
 
 ## Run it
@@ -201,7 +204,7 @@ changed.
 Checks thousands of generated problems, plays a full round, and saves a screenshot of
 every screen to `build/shots/` (never touches the real save):
 ```bash
-/Applications/Godot.app/Contents/MacOS/Godot --path ~/math-garden -- --selftest
+zsh ~/math-garden/tools/selftest.sh   # all parts side by side, about a minute
 ```
 
 ## Art

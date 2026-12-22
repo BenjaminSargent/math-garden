@@ -1,7 +1,12 @@
 extends Node
 ## Self-test: checks the problem maker, then visits every screen and saves screenshots
 ## to build/shots/. Run (not headless, so screenshots work):
-##   Godot --path ~/math-garden -- --selftest
+##   zsh tools/selftest.sh                                        all parts at once (fastest)
+##   Godot --path ~/math-garden -- --selftest                     all parts, one after another
+##   Godot --path ~/math-garden -- --selftest --part=paint        one part
+## Each part starts from a fresh save, so none depends on another.
+
+const PARTS := ["checks", "pictures", "scenery", "problems", "division", "columns", "round", "garden", "paint"]
 
 var main: Control
 var shots := "res://build/shots/"
@@ -12,8 +17,25 @@ func _ready() -> void:
 	Game.test_mode = true
 	main = get_parent()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(shots))
-	_check_problems()
-	await _tour()
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--part="):
+			only = a.trim_prefix("--part=")
+	_expect(only == "" or only in PARTS, "no such part: " + only)
+	for part: String in PARTS:
+		if only != "" and part != only:
+			continue
+		_fresh()
+		match part:
+			"checks": _check_problems()
+			"pictures": await _tour_pictures()
+			"scenery": await _scenery_tour()
+			"problems": await _tour_problems()
+			"division": await _tour_division()
+			"columns": await _tour_columns()
+			"round": await _tour_round()
+			"garden": await _tour_garden()
+			"paint": await _paint_by_number()
 	print("SELFTEST ", "PASSED" if fails == 0 else "FAILED (%d)" % fails)
 	get_tree().quit(1 if fails else 0)
 
@@ -223,11 +245,14 @@ func _wait(secs: float) -> void:
 	await get_tree().create_timer(secs).timeout
 
 
-func _tour() -> void:
+func _fresh() -> void:
 	Game.data = Game.default_data()
 	Game.test_mode = true
 	Game.data.unlocked = Game.STARTER_ITEMS + Game.UNLOCK_ORDER
 	Game.data.seeds = 12
+
+
+func _tour_pictures() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var all: Array = Game.data.unlocked
@@ -311,11 +336,19 @@ func _tour() -> void:
 	main.show_menu()
 	await _wait(0.6)
 	await _shot("7b_menu")
-	await _scenery_tour()
 
-	for spec in [["mul:3:4", "8_mul"], ["add:7:5", "9_add"], ["sub:12:5", "10_sub"], ["mul:10:5", "11_mul_big"],
-			["div:3:4:share", "11e_div_share"], ["div:4:3:group", "11f_div_group"],
-			["div:12:8:share", "11g_div_big"], ["div:5:6:missing", "11h_div_missing"]]:
+
+func _tour_problems() -> void:
+	await _tour_specs([["mul:3:4", "8_mul"], ["add:7:5", "9_add"], ["sub:12:5", "10_sub"], ["mul:10:5", "11_mul_big"]])
+
+
+func _tour_division() -> void:
+	await _tour_specs([["div:3:4:share", "11e_div_share"], ["div:4:3:group", "11f_div_group"],
+		["div:12:8:share", "11g_div_big"], ["div:5:6:missing", "11h_div_missing"]])
+
+
+func _tour_specs(specs: Array) -> void:
+	for spec: Array in specs:
 		main.show_practice("mix")
 		var ps: Control = main.current
 		var key: String = spec[0]
@@ -335,6 +368,8 @@ func _tour() -> void:
 		await _wait(6.0 if not key.begins_with("div:") else 0.95 * int(ps.problems[0].get("q", 1)) + 0.6)
 		await _shot(spec[1] + "_counted")
 
+
+func _tour_columns() -> void:
 	# Big adding and taking away: blocks, then lined up, then the steps.
 	for spec in [["add:47:38", "add"], ["sub:52:27", "sub"]]:
 		main.show_practice("add")
@@ -358,6 +393,8 @@ func _tour() -> void:
 		var shown := int(str(last.w_tens) + str(last.w_ones))
 		_expect(shown == cs.problems[0].answer, "steps reach the answer for " + spec[0])
 
+
+func _tour_round() -> void:
 	# Play a whole round: one wrong answer, then all correct. Biscuit reaches level 2.
 	Game.data.unlocked = Game.STARTER_ITEMS.duplicate()
 	Game.data.solved = 8
@@ -419,14 +456,17 @@ func _tour() -> void:
 	main.show_settings()
 	await _wait(0.5)
 	await _shot("13_settings")
+	await _report_tour()
 
+
+func _tour_garden() -> void:
 	# Biscuit's tools and things at the top level.
 	Game.data.solved = 400
 	Game.data.cat.wear = {"head": "crown", "face": "glasses", "neck": "medal", "feet": "boots"}
 	Game.data.seeds = 500
 	Game.set_page("fish")
 	main.show_garden()
-	g = main.current
+	var g: Control = main.current
 	g.plant_mode = "bunch"
 	g._select_tool("flower")
 	await _wait(0.4)
@@ -480,10 +520,6 @@ func _tour() -> void:
 	g._wardrobe_tab = "head"
 	g._close_overlay()
 	await _champion_tour()
-	main.show_garden()
-	await _wait(0.5)
-	g = main.current
-	await _paint_by_number()
 
 
 ## Every scene behind the menu, a critter tapped, the practice strip and the garden picker.
@@ -642,6 +678,10 @@ func _paint_by_number() -> void:
 	await _wait(0.5)
 	await _shot("28_paint_picker")
 	g._close_overlay()
+
+
+## The grown-ups' report, after a played round.
+func _report_tour() -> void:
 	main.show_report()
 	await _wait(0.6)
 	await _shot("24_report")
