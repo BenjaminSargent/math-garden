@@ -34,6 +34,17 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
   - **Busy Bees (+)**: bees in ten-frames; the second group flies in and we count on.
   - **Bunny Snacks (−)**: the bunny eats some carrots; count what's left.
   - **Garden Mix**, or one times table at a time (×2 to ×12, each fact up to ×12).
+- **Scenery.** Every screen sits in a layered scene: sky, puffy clouds, far mountains,
+  hills, trees and a near strip, each layer drifting at its own speed, plus weather
+  (petals, leaves, snow, sparkles). Ten scenes: the original Sunny Garden plus nine from
+  Biscuit's Road Trip (Flower Meadow, Farm Fields, Rainbow Hills, Autumn Forest, Camping
+  Lake, Snowy Woods, Candy Land, Jungle, Starry Night), copied into `assets/scenes/`.
+  She starts with two; each finished picture unlocks the next and switches to it. The
+  green mountain button in the garden picks any unlocked scene (`scripts/scenery.gd`).
+- **Critters to tap.** Each scene's critters stand on the menu's lawn, and now and then
+  one ambles along the garden's horizon. Tap one and it hops, spins, wiggles, grows or
+  flies off with a burst of hearts, stars or notes, and Biscuit says something. Just for
+  fun: no seeds (`scripts/critters.gd`).
 - **Picnic Share (÷).** Division the way it's taught in 2nd–3rd grade: strawberries
   *shared* between bunny friends on plates ("Help me share" hands them out a round at a
   time, one to each plate), or put into *baskets* of a set size ("Fill baskets"), plus the

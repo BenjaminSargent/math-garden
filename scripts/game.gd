@@ -135,6 +135,8 @@ func default_data() -> Dictionary:
 		"pages": {"free": []},  # picture id -> planted items
 		"page": "heart",  # the picture she's working on
 		"pictures_done": [],
+		"theme": "garden",  # the scenery (Scenery.ORDER)
+		"themes": ["garden", "flower_meadow"],  # scenery she's unlocked
 		"champ": {},  # times-table champions: table ("7") -> when she won it
 		"fluency_v": 1,  # fast streaks are kept (older saves rebuild them from the log)
 		"unlocked": STARTER_ITEMS.duplicate(),
@@ -206,6 +208,8 @@ func load_data() -> void:
 		if not data.cat.has(ck):
 			data.cat[ck] = default_data().cat[ck]
 	data.cat.level = int(data.cat.level)
+	if not (data.themes is Array) or data.themes.is_empty():
+		data.themes = default_data().themes
 	if not (data.champ is Dictionary):
 		data.champ = {}
 	if parsed is Dictionary and not parsed.has("fluency_v"):
@@ -339,10 +343,15 @@ func picture_unlocked(id: String) -> bool:
 
 
 ## Marks a picture finished. Returns the picture this unlocks, or "".
+## The scenery unlocked by the last picture she finished ("" if none), for the party.
+var new_theme := ""
+
+
 func finish_picture(id: String) -> String:
 	if data.pictures_done.has(id):
 		return ""
 	data.pictures_done.append(id)
+	new_theme = Scenery.unlock_next()
 	save_data()
 	var list := Pictures.book(id)
 	var i := list.find(id)
@@ -1036,6 +1045,7 @@ func _on_voice_finished() -> void:
 const SAMPLE_LINE := "Hi! Let's grow a garden. 3 rows of 4 is 12!"
 const COUNT_TOGETHER := "Let's count together!"
 const SO_WHAT := "So, what's the answer?"
+const CAT_SCENERY_LOCKED := "Finish a picture to unlock new scenery!"
 const SHARE_TOGETHER := "Let's share them out together!"
 const OUT_OF_SEEDS := "Out of seeds! Tap Grow Seeds to get more."
 const DIG_DONE := "This picture is finished! You can still move things around."
@@ -1083,6 +1093,10 @@ static func line_div_group(n: int, t: int) -> String:
 
 static func line_div_missing(t: int, n: int) -> String:
 	return "%d plates, and %d strawberries in all. %d times what makes %d?" % [t, n, t, n]
+
+
+static func line_new_scenery(name: String) -> String:
+	return "New scenery! Welcome to %s!" % name
 
 
 static func line_answer(p: Dictionary) -> String:

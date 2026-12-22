@@ -270,7 +270,13 @@ const BACKDROP_K := 1.0
 
 ## Sky, the smiling sun, drifting clouds, rolling hills and the lawn. The hills' flat
 ## meadow starts at `horizon`.
+## The scenery behind a screen (see Scenery): the scene she's picked.
 static func backdrop(ci: CanvasItem, size: Vector2, t: float, horizon: float) -> void:
+	Scenery.draw(ci, size, t, horizon)
+
+
+## The original scene: soft sky bands, the sun, clouds and green hills.
+static func backdrop_garden(ci: CanvasItem, size: Vector2, t: float, horizon: float) -> void:
 	var bd: Dictionary = SpriteInfo.INFO.backdrop
 	var k := BACKDROP_K
 	var top: float = horizon + 6.0 - bd.ground * k
@@ -305,8 +311,8 @@ static func backdrop(ci: CanvasItem, size: Vector2, t: float, horizon: float) ->
 
 
 ## The meadow: soft mowing stripes with tufts of grass, clover and little daisies.
-static func lawn(ci: CanvasItem, r: Rect2, _t: float) -> void:
-	var grass := Color(SpriteInfo.INFO.backdrop.grass)
+static func lawn(ci: CanvasItem, r: Rect2, _t: float, tint := Color(0, 0, 0, 0)) -> void:
+	var grass := Color(SpriteInfo.INFO.backdrop.grass) if tint.a == 0.0 else tint
 	ci.draw_rect(r, grass)
 	var stripe := 64.0
 	var n := int(r.size.y / stripe) + 1

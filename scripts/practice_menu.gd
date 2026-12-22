@@ -47,11 +47,17 @@ func _build() -> void:
 	cards.add_child(_card("Garden Mix", "× + − ÷" if Game.div_in_mix() else "× + −", Color("#9b5de5"), "mix", _icon_mix))
 	cards.add_child(_card("Story Time", "Aa", Color("#e05297"), "story", _icon_story))
 
+	# The scene's critters on the lawn along the bottom: tap them for fun.
+	var critters := Critters.make_spots([Vector2(120, 760), Vector2(380, 762), Vector2(650, 760),
+		Vector2(910, 762)], 1.15)
+	add_child(critters)
+
 	# Biscuit waves from on top of the last card.
 	var cat := CatView.make(0.85)
 	Game.place(cat, Control.PRESET_TOP_RIGHT, Vector2(-176, 60), Vector2(150, 136))
 	add_child(cat)
 	cat.react("wave", 2.6)
+	critters.tapped.connect(func(_i: Dictionary) -> void: cat.react("happy", 1.6))
 	get_tree().create_timer(0.35).timeout.connect(func() -> void:
 		if is_inside_tree():
 			Game.say(Game.CAT_MENU[Game.rand().randi_range(0, Game.CAT_MENU.size() - 1)]))

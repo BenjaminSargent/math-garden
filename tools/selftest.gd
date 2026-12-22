@@ -311,6 +311,7 @@ func _tour() -> void:
 	main.show_menu()
 	await _wait(0.6)
 	await _shot("7b_menu")
+	await _scenery_tour()
 
 	for spec in [["mul:3:4", "8_mul"], ["add:7:5", "9_add"], ["sub:12:5", "10_sub"], ["mul:10:5", "11_mul_big"],
 			["div:3:4:share", "11e_div_share"], ["div:4:3:group", "11f_div_group"],
@@ -483,6 +484,54 @@ func _tour() -> void:
 	await _wait(0.5)
 	g = main.current
 	await _paint_by_number()
+
+
+## Every scene behind the menu, a critter tapped, the practice strip and the garden picker.
+func _scenery_tour() -> void:
+	var keep_theme: String = Game.data.theme
+	var keep_themes: Array = Game.data.themes.duplicate()
+	_expect(Scenery.current() == keep_theme or keep_theme == "", "scene id")
+	for id: String in Scenery.ORDER:
+		_expect(id == "garden" or not Scenery.load_scene(id).is_empty(), "scene loads: " + id)
+		_expect(Scenery.props(id).size() >= 3, "scene has critters: " + id)
+		Game.data.theme = id
+		main.show_menu()
+		await _wait(0.5)
+		await _shot("29_scene_" + id)
+	Game.data.theme = "snowy_woods"
+	main.show_menu()
+	await _wait(0.5)
+	var cr: Critters = null
+	for c in main.current.get_children():
+		if c is Critters:
+			cr = c
+	_expect(cr != null and cr._items.size() == 4, "four critters on the menu")
+	if cr:
+		var it: Dictionary = cr._items[1]
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = true
+		ev.position = cr._rect(it).get_center()
+		_expect(cr._has_point(ev.position) and not cr._has_point(Vector2(500, 300)), "critters catch only their own taps")
+		cr._gui_input(ev)
+		_expect(float(it.hit_t) > 0.0, "tapped critter reacts")
+		await _wait(0.35)
+		await _shot("29b_critter_tapped")
+	main.show_practice("mul")
+	await _wait(1.0)
+	await _shot("29c_practice_snowy")
+	Game.data.themes = ["garden", "flower_meadow", "farm_fields", "snowy_woods"]
+	main.show_garden()
+	await _wait(0.6)
+	main.current._open_scenery()
+	await _wait(0.8)
+	await _shot("29d_scenery_picker")
+	main.current._close_overlay()
+	# Finishing a picture unlocks the next scene and switches to it.
+	Game.data.themes = ["garden", "flower_meadow"]
+	_expect(Scenery.unlock_next() == "farm_fields" and Game.data.theme == "farm_fields", "next scene unlocks")
+	Game.data.theme = keep_theme
+	Game.data.themes = keep_themes
 
 
 func _champion_tour() -> void:

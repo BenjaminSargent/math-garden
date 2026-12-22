@@ -63,6 +63,7 @@ var _gear_hold: Tween
 var _overlay: Control
 var _update_btn: Button
 var _cat: CatView
+var _critters: Critters
 var _wardrobe_tab := "head"
 var _plan_btn: Button
 var _plan_until := -10.0
@@ -163,6 +164,11 @@ func _head_radius(it: Dictionary) -> float:
 # ------------------------------------------------------------------ UI
 
 func _build() -> void:
+	# Now and then one of the scene's critters ambles along the horizon: tap it!
+	_critters = Critters.make_wander(HORIZON + 8, 0.95)
+	add_child(_critters)
+	_critters.tapped.connect(func(_i: Dictionary) -> void: _cat.react("happy", 1.6))
+
 	# Seed counter.
 	var pill := PanelContainer.new()
 	pill.add_theme_stylebox_override("panel", Game.style(Color(1, 1, 1, 0.9), 32))
@@ -213,6 +219,22 @@ func _build() -> void:
 	var quiet := Game.quiet_button()
 	Game.place(quiet, Control.PRESET_TOP_RIGHT, Vector2(-70, 108), Vector2(54, 54))
 	add_child(quiet)
+
+	# Scenery: pick any scene she's unlocked (a new one comes with each finished picture).
+	var scen := Game.button("", Color("#59b84f"), 24)
+	var scen_icon := Doodle.make(func(ci: Control, _tt: float) -> void:
+		var c := ci.size / 2
+		Art.circle(ci, c + Vector2(9, -9), 6, Color("#ffd23f"))
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-16, 12), c + Vector2(-5, -6),
+			c + Vector2(3, 4), c + Vector2(9, -2), c + Vector2(17, 12)]), Color.WHITE))
+	scen_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scen_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scen.add_child(scen_icon)
+	Game.place(scen, Control.PRESET_TOP_RIGHT, Vector2(-132, 108), Vector2(54, 54))
+	scen.pressed.connect(func() -> void:
+		Game.play("tap")
+		_open_scenery())
+	add_child(scen)
 
 	# Toolbar.
 	var bar := Panel.new()
@@ -697,6 +719,87 @@ func _switch_page(id: String) -> void:
 
 ## Biscuit's wardrobe: her level, what she can wear (tap to put on or take off)
 ## and her garden tools (tap to hear what they do). Locked ones show their level.
+## Every scene, unlocked ones to tap; the rest come one per finished picture.
+func _open_scenery() -> void:
+	_close_overlay()
+	_overlay = Control.new()
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0.1, 0.2, 0.3, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			_close_overlay())
+	_overlay.add_child(dim)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", Game.style(Color("#fffaf0"), 36, 6, Color("#59b84f")))
+	_overlay.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	card.add_child(box)
+	box.add_child(Game.label("Scenery", 46, Color("#3f8f3a"), Color.WHITE))
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	box.add_child(grid)
+	for id: String in Scenery.ORDER:
+		grid.add_child(_scenery_card(id))
+	var hint := Game.label("Finish a picture to unlock new scenery!", 22, Color("#2b4a6b"), Color.WHITE)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(hint)
+	var close := Game.button("Close", Color("#8fa3b3"), 28, Vector2(180, 60))
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.pressed.connect(func() -> void:
+		Game.play("tap")
+		_close_overlay())
+	box.add_child(close)
+	await get_tree().process_frame
+	if is_instance_valid(card):
+		card.position = (size - card.size) / 2.0
+
+
+func _scenery_card(id: String) -> Button:
+	var open: bool = Game.data.themes.has(id)
+	var current := id == Scenery.current()
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(168, 150)
+	b.focus_mode = Control.FOCUS_NONE
+	var edge := Color("#ffb627") if current else Color("#e6c79c")
+	for st in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(st, Game.style(Color.WHITE, 18, 6 if current else 3, edge))
+	var pic := Doodle.make(func(ci: Control, tt: float) -> void:
+		if open:
+			Scenery.draw(ci, ci.size, tt, ci.size.y * 0.62, id)
+		else:
+			ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color("#d5dbe0"))
+			Art.icon(ci, "lock", ci.size / 2, 40))
+	pic.clip_contents = true
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Game.place(pic, Control.PRESET_TOP_WIDE, Vector2(8, 8), Vector2(0, 100))
+	pic.offset_right = -8
+	b.add_child(pic)
+	var l := Game.label(Scenery.scene_name(id) if open else "?", 19, Color("#2b4a6b"), Color.WHITE)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Game.place(l, Control.PRESET_BOTTOM_WIDE, Vector2(0, -42), Vector2(0, 36))
+	b.add_child(l)
+	b.pressed.connect(func() -> void:
+		if not open:
+			Game.play("again")
+			Game.wobble(b)
+			Game.say(Game.CAT_SCENERY_LOCKED)
+			return
+		Game.play("pop")
+		Game.data.theme = id
+		Game.save_data()
+		_cat.react("cheer", 2.0)
+		Game.say(Scenery.scene_name(id))
+		_open_scenery())
+	return b
+
+
 func _open_wardrobe(greet := true) -> void:
 	_close_overlay()
 	_overlay = Control.new()
@@ -992,6 +1095,8 @@ func _celebrate(page: String, next: String) -> void:
 		lines.append(Pictures.FACTS[page])
 	if next != "":
 		lines.append(Game.line_picture_unlocked(Pictures.NAMES[next]))
+	if Game.new_theme != "":
+		lines.append(Game.line_new_scenery(Scenery.scene_name(Game.new_theme)))
 	lines.append(Game.CAT_PICTURE_DONE)
 	Game.say(lines)
 	_cat.react("cheer", 4.0)
@@ -1027,6 +1132,9 @@ func _celebrate(page: String, next: String) -> void:
 			Pictures.draw_template(ci, next, Pictures.fit(area.grow(-8)), false, 0.0, 0.5), Vector2(420, 150))
 		box.add_child(preview)
 		box.add_child(Game.label(Pictures.NAMES[next], 40, Color("#9b5de5"), Color.WHITE))
+	if Game.new_theme != "":
+		box.add_child(Game.label("New scenery: %s!" % Scenery.scene_name(Game.new_theme), 30,
+			Color("#3f8f3a"), Color.WHITE))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 20)

@@ -25,6 +25,14 @@ func _initialize() -> void:
 			for style in ["share", "missing"]:
 				add.call(G.line_answer({"op": "div", "t": t, "q": q, "total": t * q, "answer": q, "style": style}))
 	add.call(G.SHARE_TOGETHER)
+	# Scenery: the critters' lines, scene names and the new-scenery line.
+	add.call(G.CAT_SCENERY_LOCKED)
+	for id in Scenery.ORDER:
+		add.call(Scenery.scene_name(id))
+		add.call(G.line_new_scenery(Scenery.scene_name(id)))
+		var sc := Scenery.load_scene(id)
+		for pr in sc.get("props", []):
+			add.call(pr.say)
 	for a in range(1, 101):
 		for b in range(1, 101):
 			var small := a + b <= 20
