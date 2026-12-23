@@ -4,7 +4,11 @@ extends Node
 const SAVE_PATH := "user://math_garden_save.json"
 const PROBLEMS_PER_ROUND := 6
 const START_SEEDS := 15
-## Seeds for a problem depend on how hard it is: 1 for the easiest up to 5 (see seeds_for).
+## Seeds for a problem depend on how hard it is: 1 for the easiest up to 5 (see seeds_for),
+## plus NEW_BONUS the first time she ever gets it right (never for one she got
+## before, so missing on purpose does not pay). Ones she has mastered are only worth MASTERED_SEEDS (see seeds_due).
+const NEW_BONUS := 2
+const MASTERED_SEEDS := 1
 const SEEDS_MIN := 1
 const SEEDS_MAX := 5
 const ROUND_BONUS_SEEDS := 4
@@ -787,6 +791,38 @@ static func seeds_for(p: Dictionary) -> int:
 	return clampi(n, SEEDS_MIN, SEEDS_MAX)
 
 
+## The saved stats for a problem, both ways round for times tables (3 x 7 and 7 x 3).
+func _stats_for(p: Dictionary) -> Array:
+	var keys: Array = [p.key]
+	if p.op == "mul":
+		keys.append("mul:%d:%d" % [p.cols, p.rows])
+	var out: Array = []
+	for k: String in keys:
+		if data.stats.has(k):
+			out.append(data.stats[k])
+	return out
+
+
+## Whether she has ever had this problem down (quick and right FLUENT_RUN times running).
+## It sticks, so missing one on purpose doesn't make it worth more again.
+func mastered(p: Dictionary) -> bool:
+	return _stats_for(p).any(func(st: Dictionary) -> bool:
+		return bool(st.get("known", false)) or int(st.get("fast", 0)) >= FLUENT_RUN)
+
+
+## Seeds she gets for answering p now. Ask before record(), which changes the answer.
+func seeds_due(p: Dictionary, first_try: bool) -> int:
+	if mastered(p):
+		return MASTERED_SEEDS
+	var n := seeds_for(p)
+	if not first_try:
+		return n
+	# Big adding and taking away hardly ever repeats, so "new" only counts for basic facts.
+	var fact: bool = p.op in ["mul", "div"] or maxi(int(p.get("a", 0)), int(p.answer)) <= 20
+	var is_new := fact and not _stats_for(p).any(func(st: Dictionary) -> bool: return int(st.right) > 0)
+	return n + NEW_BONUS if is_new else n
+
+
 ## Call once per problem with whether she got it on the first try.
 ## wrong: the wrong answers she picked first; secs: how long it took.
 func record(p: Dictionary, first_try: bool, wrong: Array = [], secs := 0.0) -> void:
@@ -805,6 +841,8 @@ func record(p: Dictionary, first_try: bool, wrong: Array = [], secs := 0.0) -> v
 		st.fast = int(st.get("fast", 0)) + 1
 	elif not (first_try and p.has("story")):
 		st.fast = 0  # a story takes longer to read, so a slow right answer there doesn't count against her
+	if int(st.fast if st.has("fast") else 0) >= FLUENT_RUN:
+		st.known = true
 	if first_try:
 		st.right = int(st.right) + 1
 		st.streak = int(st.streak) + 1

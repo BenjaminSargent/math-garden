@@ -155,6 +155,16 @@ func _check_champions() -> void:
 	Game.data.stats["mul:10:7"].fast = 0
 	Game._rebuild_fluency()
 	_expect(Game.fact_fluent(10, 7), "progress lost to stories comes back from the log")
+	_expect(Game.seeds_due(fact, true) == 1 and Game.seeds_due(Game.problem_from_key("mul:7:10"), true) == 1,
+		"mastered: 1 seed, both ways round")
+	Game.record(fact, false, [60], 12.0)
+	_expect(Game.seeds_due(fact, true) == 1, "missing a mastered one on purpose doesn't pay")
+	var hard := Game.problem_from_key("mul:7:8")
+	_expect(Game.seeds_due(hard, true) == 7 and Game.seeds_due(hard, false) == 5, "new: bonus for a first try")
+	Game.record(hard, true, [], 9.0)
+	_expect(Game.seeds_due(hard, true) == 5, "right before but not mastered: usual seeds")
+	Game.record(hard, false, [54], 9.0)
+	_expect(Game.seeds_due(hard, true) == 5, "missing it later brings no new bonus")
 	Game.record(fact, true, [], 12.0)
 	_expect(not Game.fact_fluent(10, 7), "a slow plain answer starts the fact again")
 	Game.data = Game.default_data()
@@ -419,10 +429,9 @@ func _tour_round() -> void:
 	await _wait(0.5)
 	var seeds_before := int(Game.data.seeds)
 	var seeds_due := Game.ROUND_BONUS_SEEDS
-	for q: Dictionary in ps.problems:
-		seeds_due += Game.seeds_for(q)
 	for i in Game.PROBLEMS_PER_ROUND:
 		var p: Dictionary = ps.problems[ps.index]
+		seeds_due += Game.seeds_due(p, i > 0)
 		if i == 0:
 			for b in ps._answers.get_children():
 				if int(b.text) != p.answer:

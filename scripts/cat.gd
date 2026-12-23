@@ -288,8 +288,6 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 	match neck.get("base", ""):
 		"scarf": _worn(ci, "worn_scarf", collar, px, neck.tint if neck.art == "scarf_dye" else Color("#7cc6ff"))
 		"medal": _worn(ci, "worn_medal", collar, px)
-	if caped or outfit.has("neck") or not neck.is_empty():
-		ci.draw_texture_rect(_skin_frames(anim)[i], Rect2(origin, Vector2(SPRITE_SIZE, SPRITE_SIZE) * px), false)
 	if caped:
 		# The clasp that ties the cape on.
 		var cl := collar + Vector2(0, 1.5) * px
@@ -297,6 +295,8 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 		ci.draw_circle(cl, 3.6 * s, Color("#6b4a12") if gold else Color("#3a4766"))
 		ci.draw_circle(cl, 2.7 * s, Color("#ffd23f") if gold else Color("#dfe6f5"))
 		ci.draw_circle(cl + Vector2(-0.8, -0.8) * s, 0.9 * s, Color.WHITE)
+	if caped or outfit.has("neck") or not neck.is_empty():
+		ci.draw_texture_rect(_skin_frames(anim)[i], Rect2(origin, Vector2(SPRITE_SIZE, SPRITE_SIZE) * px), false)
 	var boots: Dictionary = look.call("feet")
 	if not boots.is_empty():
 		# One on each foot, turned the way her legs go when she jumps.
@@ -314,7 +314,7 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 		_over(ci, tex, origin, px, Rect2(36, 48 + dy, 25, 18))
 		_over(ci, tex, origin, px, Rect2(91, 48 + dy, 25, 18))
 	if outfit.has("head"):
-		_champ_head(ci, outfit.head, spot, s, px, t, dy, tex, origin)
+		_champ_head(ci, outfit.head, spot, px, t, dy, tex, origin)
 	var head: Dictionary = look.call("head")
 	match head.get("base", ""):
 		"hat":
@@ -351,20 +351,14 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 static func _champ_back(ci: CanvasItem, p: Dictionary, feet: Vector2, px: float, anim: String,
 		i: int, t: float) -> void:
 	var art: String = p.art
-	var r: Array = Art.info(art).r
 	var wdy: float = NECK[anim][i] - NECK["idle"][0]
 	if p.place == "wings":
-		var flap := 1.0 - 0.12 * absf(sin(t * 6.0))
-		var k: float = 128.0 / float(r[2]) * px
-		Art.sprite(ci, art, feet + (Vector2(75.5, 78 + wdy) - SPRITE_FEET) * px, k,
-			Art.pivot(art, Vector2(0.5, 0.5)), Color.WHITE, Color.WHITE, 0.0, Vector2(flap, 1.0))
+		_worn(ci, "worn_bee_wings", feet + (Vector2(75.5, 80 + wdy) - SPRITE_FEET) * px, px, Color.WHITE, 0.0,
+			Vector2(1.0 - 0.12 * absf(sin(t * 6.0)), 1.0))
 		return
-	# Cape: top at her shoulders, hem just above her heels; wider than she is.
-	var top := 62.0 + wdy
-	var k: float = (123.0 - top) / float(r[3]) * px
-	var sway := sin(t * 1.8) * 0.025
-	Art.sprite(ci, art, feet + (Vector2(75.5, top) - SPRITE_FEET) * px, k, Art.pivot(art, Vector2(0.5, 0.0)),
-		Color.WHITE, Color.WHITE, sway, Vector2(102.0 / (r[2] * k / px), 1.0))
+	# Cape: from her shoulders to just above her heels, swaying.
+	_worn(ci, "worn_cape_back_rainbow" if art == "champ_7_cape" else "worn_cape_back_night",
+		feet + (Vector2(75.5, NECK[anim][i]) - SPRITE_FEET) * px, px, Color.WHITE, sin(t * 1.8) * 0.025)
 
 
 ## Something drawn to fit her body (tools/make_wear_art.gd): one of its pixels is one of hers.
@@ -380,41 +374,28 @@ static func _champ_neck(ci: CanvasItem, p: Dictionary, collar: Vector2, px: floa
 		"scarf":
 			_worn(ci, "worn_captain", collar, px)
 		"pendant":
-			Art.sprite(ci, p.art, collar + Vector2(0, -2) * px, 1.0 * px, Art.pivot(p.art, Vector2(0.5, 0.0)))
+			_worn(ci, "worn_shell", collar, px)
 		"bell":
 			_worn(ci, "worn_bell_collar", collar, px)
-			Art.sprite(ci, p.art, collar + Vector2(0, 3) * px, 1.3 * px, Art.pivot(p.art, Vector2(0.5, 0.0)),
-				Color.WHITE, Color.WHITE, sin(t * 4.0) * 0.12)
+			_worn(ci, "worn_bell", collar + Vector2(0, 3) * px, px, Color.WHITE, sin(t * 4.0) * 0.12)
 
 
-## Something on her head: a hat between her ears, or a tiara, crown, antennae or band
-## on top (her ears are drawn back over the ones that sit low enough to cover them).
-static func _champ_head(ci: CanvasItem, p: Dictionary, spot: Callable, s: float, px: float, t: float,
+## What she wears on her head for each champion outfit that has something there.
+const CHAMP_HEAD := {"champ_3_hat": "worn_scoops", "champ_4_crown": "worn_clovers", "champ_5_tiara": "worn_starfish",
+	"champ_6_antennae": "worn_feelers", "champ_8_hat": "worn_octopus", "champ_10_crown": "worn_crown10",
+	"champ_12_tiara": "worn_clock"}
+
+## Something on her head. Bands and crowns go round it: their ends pass behind her ears.
+static func _champ_head(ci: CanvasItem, p: Dictionary, spot: Callable, px: float, t: float,
 		dy: float, tex: Texture2D, origin: Vector2) -> void:
-	var art: String = p.art
-	var w: float = Art.info(art).r[2]
-	match p.place:
-		"hat":
-			var k := (46.0 if art == "champ_8_hat" else 30.0) / w * px
-			Art.sprite(ci, art, spot.call(75.5, 38 + dy), k, Art.pivot(art, Vector2(0.5, 0.92)),
-				Color.WHITE, Color.WHITE, sin(t * 2.0) * 0.03)
-			for side in [1.0, -1.0]:
-				_over_poly(ci, tex, origin, px, EAR, side, dy)
-		"tiara", "antennae":
-			var k := (38.0 if p.place == "tiara" else 34.0) / w * px
-			Art.sprite(ci, art, spot.call(75.5, (35 if p.place == "tiara" else 39) + dy), k, Art.pivot(art, Vector2(0.5, 0.95)),
-				Color.WHITE, Color.WHITE, sin(t * 2.0) * 0.02)
-			if p.place == "antennae":
-				# The ends of the headband tuck into her hair.
-				_over(ci, tex, origin, px, Rect2(0, 34 + dy, SPRITE_SIZE, 12))
-		"crown":
-			var k := 32.0 / w * px
-			Art.sprite(ci, art, spot.call(75.5, 36 + dy), k, Art.pivot(art, Vector2(0.5, 0.95)),
-				Color.WHITE, Color.WHITE, sin(t * 2.0) * 0.02)
-		"band":
-			_worn(ci, "worn_band", spot.call(75.5, 42 + dy), px)
-			for side in [1.0, -1.0]:
-				_over_poly(ci, tex, origin, px, EAR, side, dy)
+	if p.place == "band":
+		_worn(ci, "worn_band", spot.call(75.5, 42 + dy), px)
+	else:
+		var sway := sin(t * 2.0) * 0.025 if p.place == "hat" else 0.0
+		_worn(ci, CHAMP_HEAD[p.art], spot.call(75.5, 38 + dy), px, Color.WHITE, sway)
+	if p.art != "champ_8_hat":  # the octopus hugs her ears
+		for side in [1.0, -1.0]:
+			_over_poly(ci, tex, origin, px, EAR_OUTER, side, dy)
 
 
 ## Little gold sparkles twinkling around her while she wears a champion outfit.
@@ -459,6 +440,9 @@ static func _hair_thing(ci: CanvasItem, w: Dictionary, c: Vector2, k: float, rot
 
 ## Her left ear above a hat brim, in sprite pixels (mirrored for the right one).
 const EAR := [Vector2(50, 19), Vector2(58, 19), Vector2(71, 30), Vector2(67, 34), Vector2(50, 36)]
+
+## Just the outer half, for a band that passes in front and tucks behind.
+const EAR_OUTER := [Vector2(50, 19), Vector2(58, 19), Vector2(60.5, 23), Vector2(60.5, 38), Vector2(50, 38)]
 
 
 ## Draws polygon `poly` of her frame (mirrored across her middle when side < 0) back on top.
@@ -518,6 +502,7 @@ static func reward_icon(ci: CanvasItem, id: String, c: Vector2, s: float, t: flo
 		# Its main piece, with a sparkle.
 		var pieces: Array = champ(id).get("pieces", [])
 		var art: String = pieces[0].art
+		art = CHAMP_HEAD.get(art, {"champ_6_wings": "worn_bee_wings", "champ_9_bell": "worn_bell"}.get(art, art))
 		Art.icon(ci, art, c, (92.0 if pieces[0].place in ["cape", "wings"] else 74.0) * s, sin(t * 2.0) * 0.05)
 		_champ_sparkle(ci, c + Vector2(0, 80) * s, s * 0.7, t)
 		return

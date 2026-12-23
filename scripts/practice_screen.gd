@@ -304,11 +304,11 @@ func _on_answer(b: Button, value: int) -> void:
 	var p: Dictionary = problems[index]
 	if value == p.answer:
 		busy = true
+		var gain := Game.seeds_due(p, tries == 0)
 		Game.record(p, tries == 0, _wrong, t - _shown_at)
 		_results.append({"p": p, "ok": tries == 0})
 		if tries == 0:
 			first_try_count += 1
-		var gain := Game.seeds_for(p)
 		Game.data.seeds = int(Game.data.seeds) + gain
 		seeds_earned += gain
 		_seed_label.text = str(Game.data.seeds)

@@ -84,7 +84,9 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
 - A round is 6 problems, plus 4 bonus seeds and a new flower or decoration for finishing
   (16 to collect). Harder problems grow more seeds (a "+3" floats up): 1 for easy ones like
   2 × 3 or 4 + 3, up to 5 for ones like 7 × 8 or 47 + 38, and one more for a story
-  problem (`Game.seeds_for`). A picture takes a few rounds of seeds.
+  problem (`Game.seeds_for`). The first time she ever gets a fact right (first try) it gives 2
+  extra; once she has mastered it (quick and right twice running) it gives just 1, for good
+  (`Game.seeds_due`). A picture takes a few rounds of seeds.
 - Big adding and taking away (past 20) show tens-and-ones blocks instead of bees or carrots.
   The first hint, **Line them up**, writes the problem in columns (tens over tens, ones over
   ones); **Show the steps** then works it out ones first, then tens, while the blocks move:
