@@ -143,6 +143,21 @@ func _check_adaptive() -> void:
 
 ## Fluency, the times-table Challenge and champion outfits.
 func _check_champions() -> void:
+	# A slow but right story answer leaves fast streaks alone; a miss or a slow plain one resets.
+	Game.data = Game.default_data()
+	var fact := Game.problem_from_key("mul:10:7")
+	var tale := Game.problem_from_key("mul:10:7")
+	tale.story = "x"
+	Game.record(fact, true, [], 3.0)
+	Game.record(tale, true, [], 15.0)
+	Game.record(fact, true, [], 3.0)
+	_expect(Game.fact_fluent(10, 7), "a slow story doesn't undo a fast fact")
+	Game.data.stats["mul:10:7"].fast = 0
+	Game._rebuild_fluency()
+	_expect(Game.fact_fluent(10, 7), "progress lost to stories comes back from the log")
+	Game.record(fact, true, [], 12.0)
+	_expect(not Game.fact_fluent(10, 7), "a slow plain answer starts the fact again")
+	Game.data = Game.default_data()
 	Game.data = Game.default_data()
 	_expect(Game.table_stars(7) == 0 and not Game.challenge_ready(7), "no stars to start")
 	for f in range(1, 13):

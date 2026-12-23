@@ -222,10 +222,12 @@ const NECK := {
 	"think": [72, 73, 74, 72, 71, 71, 71, 72, 73],
 	"wave": [72, 74, 74, 72, 70, 70, 71, 71, 71],
 }
-## Where her feet are, for the clips where she jumps.
-const FRAME_BOTTOM := {
-	"cheer": [129, 129, 129, 127, 121, 117, 122, 128, 129],
-}
+## The middle of each sole while she jumps [left x, y, right x, y] (tools/biscuit_layers.gd);
+## otherwise her feet stay at FEET.
+const FEET := [68.0, 129, 83.0, 129]
+const CHEER_FEET := [[68, 129, 83, 129], [68, 129, 83, 129], [68, 129, 83, 129], [61, 127, 90, 126],
+	[51.5, 121, 99.5, 120], [47, 118, 101.5, 118], [48.5, 122, 101.5, 122], [63.5, 128, 88.5, 127],
+	[68, 129, 83, 129]]
 
 static var _tex := {}
 
@@ -270,39 +272,40 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 	var tex: Texture2D = frames[i]
 	var dy: float = FRAME_TOP[anim][i] - FRAME_TOP["idle"][0]
 	var head_dy: float = dy * UNITS_PER_PIXEL
-	var feet_dy: float = 0.0
-	if FRAME_BOTTOM.has(anim):
-		feet_dy = (FRAME_BOTTOM[anim][i] - SPRITE_FEET.y) * UNITS_PER_PIXEL
 	var spot := func(x: float, y: float) -> Vector2: return origin + Vector2(x, y) * px
 
 	var look := func(slot: String) -> Dictionary:
 		return {} if outfit.has(slot) else _look(wear.get(slot, ""))
 
-	if outfit.has("back") and outfit.back.place == "cape":
-		# The cape's clasp at her collar, so it reads as a cape tied on.
-		var cl: Vector2 = spot.call(75.5, NECK[anim][i] + 1.5)
-		var gold: bool = outfit.back.art == "champ_7_cape"
-		var ring := Color("#ffd23f") if gold else Color("#dfe6f5")
-		ci.draw_circle(cl, 3.6 * s, Color("#6b4a12") if gold else Color("#3a4766"))
-		ci.draw_circle(cl, 2.7 * s, ring)
-		ci.draw_circle(cl + Vector2(-0.8, -0.8) * s, 0.9 * s, Color.WHITE)
+	# Round her neck and shoulders: shaped to her, then her chin, hair and hands in front.
+	var collar: Vector2 = spot.call(75.5, NECK[anim][i])
+	var caped: bool = outfit.has("back") and outfit.back.place == "cape"
+	if caped:
+		_worn(ci, "worn_cape_rainbow" if outfit.back.art == "champ_7_cape" else "worn_cape_night", collar, px)
 	if outfit.has("neck"):
-		_champ_neck(ci, outfit.neck, spot.call(75.5, NECK[anim][i]), spot, s, t, NECK[anim][i])
-		var skin0: Texture2D = _skin_frames(anim)[i]
-		ci.draw_texture_rect(skin0, Rect2(origin, Vector2(SPRITE_SIZE, SPRITE_SIZE) * px), false)
+		_champ_neck(ci, outfit.neck, collar, px, t)
 	var neck: Dictionary = look.call("neck")
-	if not neck.is_empty():
-		var collar: Vector2 = spot.call(75.5, NECK[anim][i])
-		match neck.base:
-			"scarf": Art.sprite(ci, neck.art, collar + Vector2(0, -2) * s, 1.0 * s,
-				Art.pivot(neck.art, Vector2(0.5, 0.12)), neck.tint, Color.WHITE, sin(t * 3.0) * 0.03)
-			"medal": Art.sprite(ci, neck.art, collar + Vector2(0, -3) * s, 1.15 * s,
-				Art.pivot(neck.art, Vector2(0.5, 0.0)))
-		var skin: Texture2D = _skin_frames(anim)[i]
-		ci.draw_texture_rect(skin, Rect2(origin, Vector2(SPRITE_SIZE, SPRITE_SIZE) * px), false)
+	match neck.get("base", ""):
+		"scarf": _worn(ci, "worn_scarf", collar, px, neck.tint if neck.art == "scarf_dye" else Color("#7cc6ff"))
+		"medal": _worn(ci, "worn_medal", collar, px)
+	if caped or outfit.has("neck") or not neck.is_empty():
+		ci.draw_texture_rect(_skin_frames(anim)[i], Rect2(origin, Vector2(SPRITE_SIZE, SPRITE_SIZE) * px), false)
+	if caped:
+		# The clasp that ties the cape on.
+		var cl := collar + Vector2(0, 1.5) * px
+		var gold: bool = outfit.back.art == "champ_7_cape"
+		ci.draw_circle(cl, 3.6 * s, Color("#6b4a12") if gold else Color("#3a4766"))
+		ci.draw_circle(cl, 2.7 * s, Color("#ffd23f") if gold else Color("#dfe6f5"))
+		ci.draw_circle(cl + Vector2(-0.8, -0.8) * s, 0.9 * s, Color.WHITE)
 	var boots: Dictionary = look.call("feet")
-	if not boots.is_empty() and anim != "cheer":
-		Art.sprite(ci, boots.art, feet + Vector2(0, 1 + feet_dy) * s, 1.28 * s, Art.pivot(boots.art), boots.tint)
+	if not boots.is_empty():
+		# One on each foot, turned the way her legs go when she jumps.
+		var f: Array = CHEER_FEET[i] if anim == "cheer" else FEET
+		var boot_tint: Color = boots.tint if boots.art == "boots_dye" else Color("#ffd23f")
+		for side: float in [-1.0, 1.0]:
+			var at := Vector2(f[0], f[1]) if side < 0 else Vector2(f[2], f[3])
+			var spread := clampf((absf(at.x - 75.5) - 8.0) / 18.0, 0.0, 1.0)
+			_worn(ci, "worn_boot", spot.call(at.x, at.y), px, boot_tint, -side * spread * 0.5, Vector2(side, 1.0))
 	var face: Dictionary = look.call("face")
 	if not face.is_empty():
 		var k: float = 0.92 * s if face.base == "glasses" else px
@@ -322,7 +325,7 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 				_over_poly(ci, tex, origin, px, EAR, side, dy)
 		"crown":
 			# The back of the ring goes behind her head; its sides and front show.
-			Art.sprite(ci, head.art, spot.call(75.5, 37 + dy), 1.62 * s, Art.pivot(head.art, Vector2(0.5, 0.5)),
+			Art.sprite(ci, head.art, spot.call(75.5, 37 + dy), 1.38 * s, Art.pivot(head.art, Vector2(0.5, 0.5)),
 				Color.WHITE, Color.WHITE, 0.0, Vector2(1.0, 0.5))
 			_over(ci, tex, origin, px, Rect2(0, 0, SPRITE_SIZE, 37 + dy))
 	# A bow or flower clip on the side of her head.
@@ -361,28 +364,26 @@ static func _champ_back(ci: CanvasItem, p: Dictionary, feet: Vector2, px: float,
 	var k: float = (123.0 - top) / float(r[3]) * px
 	var sway := sin(t * 1.8) * 0.025
 	Art.sprite(ci, art, feet + (Vector2(75.5, top) - SPRITE_FEET) * px, k, Art.pivot(art, Vector2(0.5, 0.0)),
-		Color.WHITE, Color.WHITE, sway, Vector2(96.0 / (r[2] * k / px), 1.0))
+		Color.WHITE, Color.WHITE, sway, Vector2(102.0 / (r[2] * k / px), 1.0))
 
 
-## A necklace, scarf or bell at her collar (her chin and hands are drawn back over it).
-static func _champ_neck(ci: CanvasItem, p: Dictionary, collar: Vector2, spot: Callable, s: float,
-		t: float, neck_y: float) -> void:
-	var art: String = p.art
+## Something drawn to fit her body (tools/make_wear_art.gd): one of its pixels is one of hers.
+static func _worn(ci: CanvasItem, id: String, at: Vector2, px: float, tint := Color.WHITE, rot := 0.0,
+		squash := Vector2.ONE) -> void:
+	var o: Array = Art.info(id).o
+	Art.sprite(ci, id, at, px, Vector2(o[0], o[1]), tint, Color.WHITE, rot, squash)
+
+
+## A necklace, scarf or bell at her collar (her chin, hair and hands are drawn back over it).
+static func _champ_neck(ci: CanvasItem, p: Dictionary, collar: Vector2, px: float, t: float) -> void:
 	match p.place:
 		"scarf":
-			Art.sprite(ci, art, collar + Vector2(0, -2) * s, 1.5 * s, Art.pivot(art, Vector2(0.5, 0.1)),
-				Color.WHITE, Color.WHITE, sin(t * 3.0) * 0.03)
+			_worn(ci, "worn_captain", collar, px)
 		"pendant":
-			Art.sprite(ci, art, collar + Vector2(0, 3) * s, 1.55 * s, Art.pivot(art, Vector2(0.5, 0.0)))
+			Art.sprite(ci, p.art, collar + Vector2(0, -2) * px, 1.0 * px, Art.pivot(p.art, Vector2(0.5, 0.0)))
 		"bell":
-			# A red ribbon along her collar with the bell hanging from it.
-			var pts := PackedVector2Array()
-			for k in 7:
-				var x := 63.0 + k * 4.2
-				pts.append(spot.call(x, neck_y + 2.2 + pow((x - 75.5) / 12.6, 2.0) * -1.2))
-			ci.draw_polyline(pts, Color("#c81d3a"), 3.4 * s, true)
-			ci.draw_polyline(pts, Color("#ff5a6e"), 1.3 * s, true)
-			Art.sprite(ci, art, collar + Vector2(0, 2.5) * s, 1.9 * s, Art.pivot(art, Vector2(0.5, 0.0)),
+			_worn(ci, "worn_bell_collar", collar, px)
+			Art.sprite(ci, p.art, collar + Vector2(0, 3) * px, 1.3 * px, Art.pivot(p.art, Vector2(0.5, 0.0)),
 				Color.WHITE, Color.WHITE, sin(t * 4.0) * 0.12)
 
 
@@ -400,17 +401,18 @@ static func _champ_head(ci: CanvasItem, p: Dictionary, spot: Callable, s: float,
 			for side in [1.0, -1.0]:
 				_over_poly(ci, tex, origin, px, EAR, side, dy)
 		"tiara", "antennae":
-			var k := (38.0 if p.place == "tiara" else 30.0) / w * px
-			Art.sprite(ci, art, spot.call(75.5, 35 + dy), k, Art.pivot(art, Vector2(0.5, 0.95)),
+			var k := (38.0 if p.place == "tiara" else 34.0) / w * px
+			Art.sprite(ci, art, spot.call(75.5, (35 if p.place == "tiara" else 39) + dy), k, Art.pivot(art, Vector2(0.5, 0.95)),
 				Color.WHITE, Color.WHITE, sin(t * 2.0) * 0.02)
+			if p.place == "antennae":
+				# The ends of the headband tuck into her hair.
+				_over(ci, tex, origin, px, Rect2(0, 34 + dy, SPRITE_SIZE, 12))
 		"crown":
 			var k := 32.0 / w * px
 			Art.sprite(ci, art, spot.call(75.5, 36 + dy), k, Art.pivot(art, Vector2(0.5, 0.95)),
 				Color.WHITE, Color.WHITE, sin(t * 2.0) * 0.02)
 		"band":
-			var k := 50.0 / w * px
-			Art.sprite(ci, art, spot.call(75.5, 43 + dy), k, Art.pivot(art, Vector2(0.5, 0.5)),
-				Color.WHITE, Color.WHITE, 0.0, Vector2(1.0, 0.55))
+			_worn(ci, "worn_band", spot.call(75.5, 42 + dy), px)
 			for side in [1.0, -1.0]:
 				_over_poly(ci, tex, origin, px, EAR, side, dy)
 

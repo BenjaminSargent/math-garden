@@ -9,4 +9,12 @@ const INFO := {
 	"hearts": {"r":[0,0,35,10],"tint":true},
 	"scarf_dye": {"r":[5,4,38,42],"tint":true},
 	"wings": {"r":[0,0,118,74],"tint":true},
+	"worn_band": {"o":[28.0,6.0],"r":[0,0,56,18]},
+	"worn_bell_collar": {"o":[18.0,6.0],"r":[0,0,36,16]},
+	"worn_boot": {"o":[9.0,21.0],"r":[0,0,18,24],"tint":true},
+	"worn_cape_night": {"o":[26.0,6.0],"r":[0,0,52,26]},
+	"worn_cape_rainbow": {"o":[26.0,6.0],"r":[0,0,52,26]},
+	"worn_captain": {"o":[22.0,6.0],"r":[0,0,44,40]},
+	"worn_medal": {"o":[18.0,6.0],"r":[0,0,36,34]},
+	"worn_scarf": {"o":[22.0,6.0],"r":[0,0,44,34],"tint":true},
 }

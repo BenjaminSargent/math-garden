@@ -138,7 +138,7 @@ func default_data() -> Dictionary:
 		"theme": "garden",  # the scenery (Scenery.ORDER)
 		"themes": ["garden", "flower_meadow"],  # scenery she's unlocked
 		"champ": {},  # times-table champions: table ("7") -> when she won it
-		"fluency_v": 1,  # fast streaks are kept (older saves rebuild them from the log)
+		"fluency_v": 2,  # fast streaks are kept (older saves rebuild them from the log)
 		"unlocked": STARTER_ITEMS.duplicate(),
 		"rounds": 0,
 		"solved": 0,
@@ -212,8 +212,9 @@ func load_data() -> void:
 		data.themes = default_data().themes
 	if not (data.champ is Dictionary):
 		data.champ = {}
-	if parsed is Dictionary and not parsed.has("fluency_v"):
+	if parsed is Dictionary and int(parsed.get("fluency_v", 0)) < 2:
 		_rebuild_fluency()
+		data.fluency_v = 2
 	if parsed is Dictionary and not parsed.has("adapt"):
 		levels_from_settings()  # an older save: start from what it had
 	apply_levels()
@@ -802,8 +803,8 @@ func record(p: Dictionary, first_try: bool, wrong: Array = [], secs := 0.0) -> v
 	var st: Dictionary = data.stats.get(key, {"right": 0, "wrong": 0, "streak": 0})
 	if first_try and secs > 0.0 and secs <= FLUENT_SECS:
 		st.fast = int(st.get("fast", 0)) + 1
-	else:
-		st.fast = 0
+	elif not (first_try and p.has("story")):
+		st.fast = 0  # a story takes longer to read, so a slow right answer there doesn't count against her
 	if first_try:
 		st.right = int(st.right) + 1
 		st.streak = int(st.streak) + 1
@@ -935,21 +936,24 @@ func make_champion(t: int) -> void:
 	data.champ[str(t)] = int(Time.get_unix_time_from_system())
 
 
-## Older saves had no fast streaks: replay her answer log to work them out.
+## Older saves had no fast streaks, or lost them to slow story answers: replay her answer
+## log to work them out. Never takes progress away.
 func _rebuild_fluency() -> void:
+	var fast := {}
 	for e: Dictionary in data.log:
 		var key: String = e.get("k", "")
 		if not key.begins_with("mul:"):
 			continue
-		var st: Dictionary = data.stats.get(key, {"right": 0, "wrong": 0, "streak": 0})
+		var ok := bool(e.get("ok", false))
 		var secs := float(e.get("s", 0.0))
-		if bool(e.get("ok", false)) and secs > 0.0 and secs <= FLUENT_SECS:
-			st.fast = int(st.get("fast", 0)) + 1
-		else:
-			st.fast = 0
+		if ok and secs > 0.0 and secs <= FLUENT_SECS:
+			fast[key] = int(fast.get(key, 0)) + 1
+		elif not (ok and e.get("st", false)):
+			fast[key] = 0
+	for key: String in fast:
+		var st: Dictionary = data.stats.get(key, {"right": 0, "wrong": 0, "streak": 0})
+		st.fast = maxi(int(st.get("fast", 0)), int(fast[key]))
 		data.stats[key] = st
-
-
 
 
 # ---------------------------------------------------------------- speech

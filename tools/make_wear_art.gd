@@ -58,6 +58,7 @@ func _init() -> void:
 	glasses[2] = "fff" + HEART[2] + "fffffff" + HEART[2] + "fff"
 	_draw_map("hearts", glasses, 0)
 	_wings()
+	_worn()
 	var keys := info.keys()
 	keys.sort()
 	var out := "class_name WearInfo\n## Made by tools/make_wear_art.gd: content boxes of Biscuit's colour-in things.\n\nconst INFO := {\n"
@@ -119,6 +120,200 @@ func _draw_map(id: String, rows: Array, pad: int) -> void:
 	base.save_png(ProjectSettings.globalize_path("res://assets/art/%s.png" % id))
 	tint.save_png(ProjectSettings.globalize_path("res://assets/art/%s_tint.png" % id))
 	info[id] = {"r": [0, 0, w, h], "tint": true}
+
+
+# ------------------------------------------------------------ things shaped to her body
+# These are what she wears (the wardrobe's pictures stay as they were). One pixel here is one
+# of her pixels, and (0, 0) is the middle of her collar (or of her forehead, or a foot).
+
+const WHITE := Color("#fdf6ee")
+var _b: Image
+var _t: Image
+var _o: Vector2
+
+
+func _canvas(w: int, h: int, origin: Vector2) -> void:
+	_b = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	_t = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	_o = origin
+
+
+## Paints one part over what's there, with an outline round it. f(x, y) gives null outside
+## the part, a number (how light, for the colour-in part) or a Color.
+func _part(f: Callable, outline := OUTLINE) -> void:
+	var r := Rect2i(Vector2i.ZERO, _b.get_size())
+	var cells := {}
+	for y in r.size.y:
+		for x in r.size.x:
+			var v: Variant = f.call(x + 0.5 - _o.x, y + 0.5 - _o.y)
+			if v != null:
+				cells[Vector2i(x, y)] = v
+	for c: Vector2i in cells:
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var q: Vector2i = c + d
+			if r.has_point(q) and not cells.has(q):
+				_b.set_pixelv(q, outline)
+				_t.set_pixelv(q, Color(0, 0, 0, 0))
+	for c: Vector2i in cells:
+		if cells[c] is Color:
+			_b.set_pixelv(c, cells[c])
+			_t.set_pixelv(c, Color(0, 0, 0, 0))
+		else:
+			var g: float = cells[c]
+			_b.set_pixelv(c, Color(0, 0, 0, 0))
+			_t.set_pixelv(c, Color(g, g, g))
+
+
+func _save(id: String, tinted: bool) -> void:
+	_b.save_png(ProjectSettings.globalize_path("res://assets/art/%s.png" % id))
+	info[id] = {"r": [0, 0, _b.get_width(), _b.get_height()], "o": [_o.x, _o.y]}
+	if tinted:
+		_t.save_png(ProjectSettings.globalize_path("res://assets/art/%s_tint.png" % id))
+		info[id].tint = true
+
+
+## The top of something wrapped round her neck: it dips in front and rises to the sides.
+static func _wrap_top(x: float, half: float, dip: float) -> float:
+	return -dip * pow(x / half, 2.0)
+
+
+static func _shade(c: Color, g: float) -> Color:
+	return Color(c.r * g, c.g * g, c.b * g)
+
+
+func _worn() -> void:
+	# A scarf: round her neck, knotted in front with two short ends. White dots.
+	var dots := func(x: float, y: float, g: float) -> Variant:
+		var ix := int(floor(x)) + 40
+		var iy := int(floor(y)) + 40
+		return WHITE if (iy % 3 == 0 and (ix + (iy / 3 % 2) * 2) % 5 == 0) else g
+	var tail := func(x: float, y: float, side: float, long: float) -> Variant:
+		var u := (y - 7.0) / long
+		if u < 0.0 or u > 1.0:
+			return null
+		var mid := side * (1.5 + 6.0 * u)
+		var half := 2.0 + 2.8 * u
+		if absf(x - mid) > half or u > 1.0 - 0.22 * absf(x - mid - side * 1.5) / half:
+			return null
+		return dots.call(x, y, 0.72 if (x - mid) * side < -half * 0.35 else (1.0 if (x - mid) * side < half * 0.4 else 0.86))
+	var band := func(x: float, y: float, half: float, dip: float, thick: float) -> Variant:
+		var v := (y - _wrap_top(x, half, dip)) / (thick * (1.0 - 0.35 * pow(absf(x) / half, 3.0)))
+		if absf(x) > half or v < 0.0 or v > 1.0:
+			return null
+		# Folds: light on top, a crease, light again, dark underneath.
+		var g := 1.0 if v < 0.36 else (0.72 if v < 0.5 else (0.92 if v < 0.78 else 0.68))
+		return g * (1.0 - 0.14 * absf(x) / half)
+	_canvas(44, 34, Vector2(22, 6))
+	_part(func(x: float, y: float) -> Variant: return tail.call(x, y, -1.0, 14.0))
+	_part(func(x: float, y: float) -> Variant: return tail.call(x, y, 1.0, 12.0))
+	_part(func(x: float, y: float) -> Variant:
+		var g: Variant = band.call(x, y, 14.5, 5.5, 8.0)
+		return null if g == null else dots.call(x, y, g))
+	_part(func(x: float, y: float) -> Variant:
+		if absf(x) > 3.0 or y < 2.0 or y > 8.0 or absf(x) + absf(y - 5.0) > 5.0:
+			return null
+		return 1.0 if y < 4.5 else (0.86 if y < 6.5 else 0.72))
+	_save("worn_scarf", true)
+
+	# The team captain's scarf: red and white stripes, both ends hanging down one side.
+	var red := Color("#d92544")
+	var stripe := func(along: float, g: float) -> Color:
+		return _shade(red if posmod(int(floor(along / 3.0)), 2) == 0 else WHITE, g)
+	_canvas(44, 40, Vector2(22, 6))
+	for e: Array in [[9.0, 0.16, 18.0], [4.5, -0.1, 21.0]]:
+		_part(func(x: float, y: float) -> Variant:
+			var mid: float = e[0] + (y - 6.0) * e[1]
+			if absf(x - mid) > 3.0 or y < 5.0 or y > e[2] + 3.0:
+				return null
+			if y > e[2]:
+				return Color("#27305e") if int(floor(x - mid + 3.0)) % 2 == 0 else null  # fringe
+			return stripe.call(y, 1.0 if x < mid + 1.0 else 0.82))
+	_part(func(x: float, y: float) -> Variant:
+		var g: Variant = band.call(x, y, 14.5, 5.5, 8.0)
+		return null if g == null else stripe.call(x + 1.5 + y * 0.4, g))
+	_save("worn_captain", false)
+
+	# The gold medal on a blue ribbon that comes from round her neck.
+	_canvas(36, 34, Vector2(18, 6))
+	for side: float in [-1.0, 1.0]:
+		_part(func(x: float, y: float) -> Variant:
+			var u := (y + 4.0) / 14.0
+			var mid := side * lerpf(12.0, 1.2, clampf(u, 0.0, 1.0))
+			if u < 0.0 or u > 1.0 or absf(x - mid) > 2.0:
+				return null
+			return Color("#8fc4ff") if absf(x - mid) < 0.7 else Color("#3f78d0"))
+	_part(func(x: float, y: float) -> Variant:
+		var d := Vector2(x, y - 15.0)
+		var r := d.length()
+		if r > 6.6:
+			return null
+		if r > 5.2:
+			return Color("#ffe58a") if d.x + d.y < 0.0 else Color("#c98a1e")
+		var a := fposmod(d.angle() + PI / 2, TAU / 5)
+		var star := lerpf(4.6, 1.9, absf(minf(a, TAU / 5 - a)) / (TAU / 10))
+		return Color("#fff6c4") if r < star else Color("#eeb02f"))
+	_save("worn_medal", false)
+
+	# The lucky bell's red collar.
+	_canvas(36, 16, Vector2(18, 6))
+	_part(func(x: float, y: float) -> Variant:
+		var v := y - 1.0 - _wrap_top(x, 13.0, 3.5)
+		if absf(x) > 13.0 or v < 0.0 or v > 3.0:
+			return null
+		return Color("#ff6b7d") if v < 1.0 else Color("#d3203c"))
+	_save("worn_bell_collar", false)
+
+	# The captain's sweatband: curves round her forehead, a football in the middle.
+	_canvas(56, 18, Vector2(28, 6))
+	_part(func(x: float, y: float) -> Variant:
+		var v := (y - _wrap_top(x, 24.0, 4.0)) / 7.0
+		if absf(x) > 24.0 or v < 0.0 or v > 1.0:
+			return null
+		var g := 1.0 - 0.25 * pow(absf(x) / 24.0, 2.0)
+		return _shade(WHITE if v > 0.4 and v < 0.62 else (Color("#f0435a") if v < 0.4 else Color("#c81f3c")), g))
+	_part(func(x: float, y: float) -> Variant:
+		var d := Vector2(x, y - 3.5)
+		if d.length() > 4.4:
+			return null
+		var patch := d.length() < 1.6 or (d.length() > 3.3 and fposmod(d.angle() + 0.3, TAU / 5) < 0.6)
+		return Color("#2b2b38") if patch else WHITE)
+	_save("worn_band", false)
+
+	# One rain boot, from the front; (0, 0) is under its heel. The other is its mirror image.
+	_canvas(18, 24, Vector2(9, 21))
+	_part(func(x: float, y: float) -> Variant:
+		# The leg part, then the foot, a little wider and turned out.
+		var half := 5.0 if y < -15.0 else (4.4 if y < -8.0 else (5.4 if y < -6.0 else 6.4))
+		var mid := 0.0 if y < -8.0 else 0.3
+		if y < -17.0 or y > 0.0 or absf(x - mid) > half or (y > -1.0 and absf(x - mid) > half - 1.0):
+			return null
+		if y > -2.0:
+			return Color("#5b3a45")  # sole
+		if y < -14.0:
+			return 1.0 if y < -15.0 else 0.66  # rolled top
+		if x - mid < -half + 2.6 and x - mid > -half + 1.0 and ((y > -13.0 and y < -9.0) or (y > -6.0 and y < -4.0)):
+			return Color("#fffaf2")  # shine
+		return 0.68 if x - mid > half - 2.4 else (0.76 if y > -9.0 and y < -7.0 else 0.92))
+	_save("worn_boot", true)
+
+	# The shoulders of the two capes, open at the front under the clasp.
+	var arcs := [Color("#e8282e"), Color("#ff8a1f"), Color("#ffd02e"), Color("#2fae4a"), Color("#2f74d8"), Color("#7a3bb8")]
+	for kind in ["rainbow", "night"]:
+		_canvas(52, 26, Vector2(26, 6))
+		_part(func(x: float, y: float) -> Variant:
+			var d := Vector2(x / 1.3, y + 3.0)
+			var r := d.length()
+			if r > 17.5 or y < -5.0 + 0.0 or r < 4.0 or absf(x) < 0.8 + maxf(0.0, y) * 0.4:
+				return null
+			var fold := 0.82 if fposmod(d.angle() * 7.0, 1.0) < 0.28 else 1.0
+			if kind == "rainbow":
+				return _shade(arcs[clampi(int((r - 4.0) / 2.3), 0, 5)], fold)
+			if r > 15.8:
+				return Color("#8ea6e8")
+			if posmod(int(floor(x)) * 5 + int(floor(y)) * 3, 23) == 0:
+				return Color("#ffd86b")
+			return _shade(Color("#26356f"), fold))
+		_save("worn_cape_" + kind, false)
 
 
 ## Fairy wings drawn from four tilted ovals: a big upper and a small lower wing each side,
