@@ -561,6 +561,9 @@ func _make_mul(tables: Array, top := 0) -> Dictionary:
 			var w := maxf(0.25, 2.0 - streak * 0.5)
 			if f == 1:
 				w *= 0.4  # x1 facts are less interesting
+			# Practicing one table: the facts still to get quick (for its Challenge) come first.
+			if top > 0 and tables.size() == 1:
+				w = 0.15 if fact_fluent(t, f) else maxf(w, 1.0)
 			weights.append(w)
 	var total := 0.0
 	for w in weights:

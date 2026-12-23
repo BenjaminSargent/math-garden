@@ -154,6 +154,18 @@ func _check_champions() -> void:
 	_expect(Game.fact_fluent(10, 7), "a slow story doesn't undo a fast fact")
 	Game.data.stats["mul:10:7"].fast = 0
 	Game._rebuild_fluency()
+	# Eleven quick facts: the report names the last one, and the table's rounds ask it.
+	for f in range(1, 12):
+		Game.data.stats["mul:4:%d" % f] = {"right": 4, "wrong": 0, "streak": 4, "fast": 2}
+	_expect(load("res://scripts/report_screen.gd").slow_facts(4) == [12], "report names the fact that's left")
+	_expect(not Game.challenge_ready(4), "eleven of twelve isn't ready")
+	var asked := 0
+	for i in 60:
+		if Game.make_round("table:4").any(func(q: Dictionary) -> bool: return q.key == "mul:4:12"):
+			asked += 1
+	_expect(asked >= 45, "a table's rounds ask what's left (%d of 60)" % asked)
+	Game.data.stats["mul:4:12"] = {"right": 2, "wrong": 0, "streak": 2, "fast": 2}
+	_expect(Game.challenge_ready(4), "all twelve quick opens the Challenge")
 	_expect(Game.fact_fluent(10, 7), "progress lost to stories comes back from the log")
 	_expect(Game.seeds_due(fact, true) == 1 and Game.seeds_due(Game.problem_from_key("mul:7:10"), true) == 1,
 		"mastered: 1 seed, both ways round")
@@ -730,6 +742,8 @@ func _paint_by_number() -> void:
 
 ## The grown-ups' report, after a played round.
 func _report_tour() -> void:
+	for f in range(1, 13):
+		Game.data.stats["mul:4:%d" % f] = {"right": 4, "wrong": 0, "streak": 4, "fast": 2 if f not in [7, 11, 12] else 1}
 	main.show_report()
 	await _wait(0.6)
 	await _shot("24_report")

@@ -70,7 +70,7 @@ func _ready() -> void:
 	box.add_child(_skills_table())
 
 	box.add_child(_heading("Times tables map"))
-	box.add_child(_note("Each square is one fact (row × column), counting both orders. Green: she knows it. Light green: getting there. Yellow: still learning. Orange or red: she has been getting it wrong lately. Gray: not practiced yet."))
+	box.add_child(_note("Each square is one fact (row × column), counting both orders. Green: she knows it. Light green: getting there. Yellow: still learning. Orange or red: she has been getting it wrong lately. Gray: not practiced yet.\nA star means she also knows it quickly: right in under %d seconds, twice in a row. Stars on all 12 facts of a table open its Champion Challenge." % int(Game.FLUENT_SECS)))
 	var map := HBoxContainer.new()
 	map.add_theme_constant_override("separation", 30)
 	box.add_child(map)
@@ -165,12 +165,7 @@ func _fact_color(st: Dictionary) -> Color:
 
 
 func _table_size() -> int:
-	var n := maxi(10, int(Game.data.settings.max_factor))
-	for key in Game.data.stats:
-		if _op(key) == "mul":
-			var p: PackedStringArray = String(key).split(":")
-			n = maxi(n, maxi(int(p[1]), int(p[2])))
-	return mini(n, 12)
+	return Game.CHAMP_TOP
 
 
 ## What a wrong pick suggests, or "".
@@ -363,6 +358,13 @@ func _draw_table_map(ci: Control, _t: float) -> void:
 		for b in range(1, n + 1):
 			var col := _fact_color(_mul_stats(a, b))
 			ci.draw_rect(Rect2(36 + (b - 1) * c + 2, 36 + (a - 1) * c + 2, c - 4, c - 4), col)
+			if Game.fact_fluent(a, b):
+				Art.icon(ci, "gold_star", Vector2(36 + (b - 0.5) * c, 36 + (a - 0.5) * c), 20)
+
+
+## The facts of a table she hasn't got quickly twice in a row yet: what's left before its Challenge.
+static func slow_facts(table: int) -> Array:
+	return range(1, Game.CHAMP_TOP + 1).filter(func(f: int) -> bool: return not Game.fact_fluent(table, f))
 
 
 func _table_summary() -> VBoxContainer:
@@ -387,6 +389,16 @@ func _table_summary() -> VBoxContainer:
 		if seen == 0:
 			continue
 		var line := "×%d:  knows %d of %d" % [a, known, n]
+		if Game.CHAMP_TABLES.has(a):
+			var left := slow_facts(a)
+			if Game.is_champion(a):
+				line += ",  champion!"
+			elif left.is_empty():
+				line += ",  Challenge is open!"
+			else:
+				line += ",  quick on %d" % (n - left.size())
+				if left.size() <= 4:
+					line += "  (left: %s)" % ", ".join(left.map(func(f: int) -> String: return "×%d" % f))
 		if shaky > 0:
 			line += ",  %d tricky" % shaky
 		v.add_child(_text(line, 20, INK))
