@@ -57,7 +57,7 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
   problems. No remainders yet. The strawberry and basket are PixelLab art in
   `assets_src/picnic/`.
 - **Times-table champions.** A fact is *fluent* once she gets it right on the first try,
-  within 6 seconds, twice in a row (3 × 7 and 7 × 3 count as one fact; the 6 seconds
+  within 8 seconds, twice in a row (3 × 7 and 7 × 3 count as one fact; the 8 seconds
   include Biscuit reading it out). Each table's tile shows a star for every 4 of its 12
   facts she knows fluently. At 3 stars the tile turns pink and sparkles: **Challenge!**
   That's all 12 facts, shuffled, with no counting help. All 12 right on the first try

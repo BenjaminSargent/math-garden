@@ -154,6 +154,15 @@ func _check_champions() -> void:
 	_expect(Game.fact_fluent(10, 7), "a slow story doesn't undo a fast fact")
 	Game.data.stats["mul:10:7"].fast = 0
 	Game._rebuild_fluency()
+	# The limit is 8 seconds, and answers saved under the old 6-second limit get counted.
+	var saved_log: Array = Game.data.log
+	Game.data.log = [{"k": "mul:9:8", "ok": true, "s": 7.4}, {"k": "mul:9:8", "ok": true, "s": 7.9},
+		{"k": "mul:9:9", "ok": true, "s": 8.4}, {"k": "mul:9:9", "ok": true, "s": 8.4}]
+	Game._rebuild_fluency()
+	_expect(Game.fact_fluent(9, 8) and not Game.fact_fluent(9, 9), "saved answers count up to 8 seconds")
+	Game.data.stats.erase("mul:9:8")
+	Game.data.stats.erase("mul:9:9")
+	Game.data.log = saved_log
 	# Eleven quick facts: the report names the last one, and the table's rounds ask it.
 	for f in range(1, 12):
 		Game.data.stats["mul:4:%d" % f] = {"right": 4, "wrong": 0, "streak": 4, "fast": 2}

@@ -45,7 +45,7 @@ const DIV_STARS := 2
 ## within FLUENT_SECS, FLUENT_RUN times in a row (3 x 7 and 7 x 3 count as one fact).
 ## A table whose facts x1 to x12 are all fluent gets 3 stars and a Challenge: all 12
 ## facts, shuffled, every one right on the first try, wins Biscuit a champion outfit.
-const FLUENT_SECS := 6.0
+const FLUENT_SECS := 8.0
 const FLUENT_RUN := 2
 const CHAMP_TOP := 12
 const CHAMP_TABLES := [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
@@ -142,7 +142,7 @@ func default_data() -> Dictionary:
 		"theme": "garden",  # the scenery (Scenery.ORDER)
 		"themes": ["garden", "flower_meadow"],  # scenery she's unlocked
 		"champ": {},  # times-table champions: table ("7") -> when she won it
-		"fluency_v": 2,  # fast streaks are kept (older saves rebuild them from the log)
+		"fluency_v": 3,  # fast streaks are kept (older saves rebuild them from the log)
 		"unlocked": STARTER_ITEMS.duplicate(),
 		"rounds": 0,
 		"solved": 0,
@@ -216,9 +216,9 @@ func load_data() -> void:
 		data.themes = default_data().themes
 	if not (data.champ is Dictionary):
 		data.champ = {}
-	if parsed is Dictionary and int(parsed.get("fluency_v", 0)) < 2:
+	if parsed is Dictionary and int(parsed.get("fluency_v", 0)) < 3:  # 3: the limit went from 6 to 8 seconds
 		_rebuild_fluency()
-		data.fluency_v = 2
+		data.fluency_v = 3
 	if parsed is Dictionary and not parsed.has("adapt"):
 		levels_from_settings()  # an older save: start from what it had
 	apply_levels()
