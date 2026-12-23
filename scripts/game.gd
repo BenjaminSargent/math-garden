@@ -1090,6 +1090,8 @@ const SO_WHAT := "So, what's the answer?"
 const CAT_SCENERY_LOCKED := "Finish a picture to unlock new scenery!"
 const SHARE_TOGETHER := "Let's share them out together!"
 const OUT_OF_SEEDS := "Out of seeds! Tap Grow Seeds to get more."
+const START_OVER := "Start this picture over? You'll get all your seeds back!"
+const STARTED_OVER := "All your seeds are back! Let's plant it again!"
 const DIG_DONE := "This picture is finished! You can still move things around."
 const SIZE_WORDS := ["Small", "Medium", "Big", "Giant"]
 

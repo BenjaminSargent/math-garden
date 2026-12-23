@@ -66,6 +66,7 @@ var _cat: CatView
 var _critters: Critters
 var _wardrobe_tab := "head"
 var _plan_btn: Button
+var _over_btn: Button
 var _plan_until := -10.0
 var _plan_pts: Array = []
 var _painting := false
@@ -286,6 +287,15 @@ func _build() -> void:
 	_plan_btn.pressed.connect(_use_plan)
 	add_child(_plan_btn)
 	_refresh_plan_btn()
+
+	# Start an unfinished picture over (asks first).
+	_over_btn = Game.button("Start Over", Color("#a8714a"), 22)
+	Game.place(_over_btn, Control.PRESET_TOP_RIGHT, Vector2(-148, 172), Vector2(132, 46))
+	_over_btn.pressed.connect(func() -> void:
+		Game.play("tap")
+		_ask_start_over())
+	add_child(_over_btn)
+	_over_btn.visible = can_start_over()
 
 
 func _draw_gear(ci: Control, _tt: float) -> void:
@@ -1464,6 +1474,73 @@ func _page_locked() -> bool:
 	return is_picture() and Game.data.pictures_done.has(Game.data.page)
 
 
+## A picture she has begun but not finished can be cleared, for all its seeds back.
+func can_start_over() -> bool:
+	return is_picture() and not _page_locked() and not Game.items().is_empty()
+
+
+func _ask_start_over() -> void:
+	if not can_start_over():
+		return
+	_close_overlay()
+	_overlay = Control.new()
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0.1, 0.2, 0.3, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.add_child(dim)
+	var mid := CenterContainer.new()
+	mid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.add_child(mid)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", Game.style(Color("#fffaf0"), 36, 6, Color("#a8714a")))
+	mid.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 18)
+	card.add_child(box)
+	box.add_child(Game.label("Start this picture over?", 42, Color("#8a5a44"), Color.WHITE))
+	var n := Game.items().size()
+	box.add_child(Game.label("You'll get %s back!" % ("your seed" if n == 1 else "all %d seeds" % n), 30,
+		Color("#2b4a6b"), Color.WHITE))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 20)
+	box.add_child(row)
+	var keep := Game.button("Keep it", Color("#00b894"), 30, Vector2(200, 72))
+	keep.pressed.connect(func() -> void:
+		Game.play("tap")
+		_close_overlay())
+	row.add_child(keep)
+	var over := Game.button("Start over", Color("#ff7a59"), 30, Vector2(200, 72))
+	over.pressed.connect(_start_over)
+	row.add_child(over)
+	var foot := Control.new()
+	foot.custom_minimum_size = Vector2(0, 2)
+	box.add_child(foot)
+	Game.say(Game.START_OVER)
+
+
+## Clears the picture and gives back a seed for everything on it (what planting it cost).
+func _start_over() -> void:
+	_close_overlay()
+	if not can_start_over():
+		return
+	for i in Game.items().size():
+		if i % 3 == 0:
+			for k in 4:
+				_spark(_item_pos(Game.items()[i]) + Vector2(0, -20), Color("#fff4a3"), "star")
+	Game.data.seeds = int(Game.data.seeds) + Game.items().size()
+	Game.items().clear()
+	_reset_fx()
+	_seed_label.text = str(Game.data.seeds)
+	Game.boing(_seed_label.get_parent(), 0.3)
+	Game.play("remove")
+	Game.save_data()
+	_cat.react("happy", 1.6)
+	_cat.speak(Game.STARTED_OVER, 3.0, true)
+
+
 func _dig(i: int) -> void:
 	var it: Dictionary = Game.items()[i]
 	var p := _item_pos(it)
@@ -1515,6 +1592,7 @@ func _process(delta: float) -> void:
 		p.p += p.v * delta
 		p.v.y += 300 * delta
 	_parts = _parts.filter(func(p: Dictionary) -> bool: return p.life > 0.0)
+	_over_btn.visible = can_start_over()
 	queue_redraw()
 
 

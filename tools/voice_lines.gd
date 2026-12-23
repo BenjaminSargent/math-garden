@@ -102,7 +102,8 @@ func _initialize() -> void:
 		add_pieces.call(G.line_col_write_carry(x))
 	for r in range(0, G.PROBLEMS_PER_ROUND + 1):
 		add.call(G.line_first_try(r, G.PROBLEMS_PER_ROUND))
-	for t in [G.SAMPLE_LINE, G.COUNT_TOGETHER, G.SO_WHAT, G.OUT_OF_SEEDS, G.DIG_DONE]:
+	for t in [G.SAMPLE_LINE, G.COUNT_TOGETHER, G.SO_WHAT, G.OUT_OF_SEEDS, G.DIG_DONE,
+			G.START_OVER, G.STARTED_OVER]:
 		add.call(t)
 	# Biscuit the cat.
 	for t in [G.CAT_HELLO, G.CAT_TAP_ME, G.CAT_MY_THINGS, G.CAT_LOCKED, G.CAT_LEVEL_UP, G.CAT_PLAN,

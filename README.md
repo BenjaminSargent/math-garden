@@ -27,6 +27,8 @@ decorate your own garden with them. Made in Godot 4.7, sized for an iPad in land
   Colors, Sunflowers, Water Lilies, The Starry Night, The Great Wave, The Pearl Earring and
   the Mona Lisa (all old enough to be public domain). Finishing one says who painted it.
 - Drag anything to move it. **Dig** gives the seed back, so rearranging is free.
+- **Start Over** (top right, on a picture she's begun but not finished) asks first, then
+  clears it and gives every seed back.
   **Water** makes everything dance.
 - **Grow Seeds!** opens the practice menu:
   - **Flower Rows (×)**: multiplication as rows of flowers. "Help me count" skip-counts

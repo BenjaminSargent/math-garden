@@ -331,6 +331,29 @@ func _tour_pictures() -> void:
 		planted += 1
 	await _wait(1.0)
 	await _shot("4_picture_half")
+	# Start over: asks first, then every seed comes back and the picture is empty.
+	_expect(g._over_btn.visible, "unfinished picture can start over")
+	var half: Array = Game.items().duplicate(true)
+	var had := int(Game.data.seeds)
+	g._ask_start_over()
+	await _wait(0.3)
+	await _shot("4b_start_over")
+	_expect(Game.items().size() == half.size(), "asking changes nothing")
+	g._start_over()
+	_expect(Game.items().is_empty() and int(Game.data.seeds) == had + half.size(), "start over gives every seed back")
+	await _wait(0.2)
+	_expect(not g._over_btn.visible and g.coverage() < 0.01, "nothing left to start over")
+	await _shot("4c_started_over")
+	g._start_over()
+	_expect(int(Game.data.seeds) == had + half.size(), "no seeds from an empty picture")
+	var corner: Rect2 = g._over_btn.get_rect()
+	for id in Pictures.ORDER + Pictures.PBN_ORDER + Pictures.PAINT_ORDER:
+		var fx := Pictures.fit(g.garden_rect(id))
+		_expect(not Pictures.samples(id).any(func(q: Vector2) -> bool: return corner.has_point(fx * q)),
+			"Start Over covers part of " + id)
+	Game.items().append_array(half)
+	Game.data.seeds = had
+	g._reset_fx()
 	for dp: Vector2 in pts:
 		if Game.data.pictures_done.has("heart"):
 			break
@@ -348,6 +371,7 @@ func _tour_pictures() -> void:
 	print("heart finished with %d flowers" % planted)
 	_expect(Game.data.pictures_done.has("heart"), "heart finished")
 	_expect(Game.picture_unlocked("fish"), "fish unlocked")
+	_expect(not g.can_start_over(), "a finished picture can't start over")
 	await _wait(2.2)
 	await _shot("5_picture_done")
 	g._close_overlay()
