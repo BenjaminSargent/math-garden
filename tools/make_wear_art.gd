@@ -60,6 +60,7 @@ func _init() -> void:
 	_wings()
 	_worn()
 	_champs()
+	_more()
 	var keys := info.keys()
 	keys.sort()
 	var out := "class_name WearInfo\n## Made by tools/make_wear_art.gd: content boxes of Biscuit's colour-in things.\n\nconst INFO := {\n"
@@ -308,8 +309,8 @@ func _worn() -> void:
 		return 0.68 if x - mid > half - 2.4 else (0.76 if y > -9.0 and y < -7.0 else 0.92))
 	_save("worn_boot", true)
 
-	# The shoulders of the two capes, open at the front under the clasp.
-	for kind in ["rainbow", "night"]:
+	# The shoulders of the capes (rainbow, midnight and superhero), open at the front under the clasp.
+	for kind in ["rainbow", "night", "hero"]:
 		_canvas(52, 26, Vector2(26, 6))
 		_part(func(x: float, y: float) -> Variant:
 			var r := Vector2(x / 1.3, y + 3.0).length()
@@ -319,6 +320,8 @@ func _worn() -> void:
 			var fold := 0.82 if fposmod(Vector2(x, y + 3.0).angle() * 7.0, 1.0) < 0.28 else 1.0
 			if kind == "rainbow":
 				return _shade(RAINBOW[clampi(int((r - 4.0) / 1.95), 0, 6)], fold)
+			if kind == "hero":
+				return _shade(HERO, fold) if r < 15.8 else Color("#ffd23f")
 			return _night(x, y, fold) if r < 15.8 else Color("#8ea6e8"))
 		_save("worn_cape_" + kind, false)
 		# The cape itself, hanging down her back: narrow at her shoulders, wide at the hem.
@@ -331,10 +334,13 @@ func _worn() -> void:
 			var fold := 0.92 + 0.13 * cos(u * PI * 5.0)
 			if kind == "rainbow":
 				return _shade(RAINBOW[clampi(int(y / 7.2), 0, 6)], minf(1.0, fold))
+			if kind == "hero":
+				return Color("#ffd23f") if y > 45.5 + 2.0 * cos(u * PI * 5.0) - 3.0 * u * u else _shade(HERO, minf(1.0, fold))
 			return Color("#8ea6e8") if y > 46.5 + 2.0 * cos(u * PI * 5.0) - 3.0 * u * u else _night(x, y, fold))
 		_save("worn_cape_back_" + kind, false)
 
 
+const HERO := Color("#1fa7a0")
 const RAINBOW := [Color("#e8282e"), Color("#ff8a1f"), Color("#ffd02e"), Color("#2fae4a"), Color("#2f8fe0"),
 	Color("#4a4fc4"), Color("#9145c4")]
 
@@ -551,6 +557,328 @@ func _champs() -> void:
 			return Color("#8a93b8")
 		return Color("#fffdf4"))
 	_save("worn_clock", false)
+
+
+## Everyday things drawn to fit her, added after the first 37. Hats: (0, 0) is the middle of
+## her hair just above her fringe. Neck: the middle of her collar. Feet: under a heel.
+func _more() -> void:
+	var white := Color("#fffaf2")
+	# --- hats
+	# Santa hat: the point flops over to one side, a pompom on the end.
+	_canvas(56, 54, Vector2(26, 44))
+	_part(func(x: float, y: float) -> Variant:
+		var u := (-3.0 - y) / 27.0
+		if u < 0.0 or u > 1.0:
+			return null
+		var mid := 15.0 * pow(u, 2.2)
+		var half := lerpf(14.5, 3.0, pow(u, 0.85))
+		if absf(x - mid) > half:
+			return null
+		var v := (x - mid) / half
+		return Color("#a3152c") if v > 0.5 or absf(v + 0.1 - u * 0.5) < 0.07 else (Color("#f0485a") if v < -0.45 else Color("#d8233c")))
+	_part(func(x: float, y: float) -> Variant: return _ball(Vector2(x - 18.0, y + 29.0), 4.8, white))
+	_part(func(x: float, y: float) -> Variant:
+		var v := (y - _wrap_top(x, 19.0, 4.0) + 5.0 + 0.6 * cos(x * 1.3)) / 6.5
+		if absf(x) > 19.0 or v < 0.0 or v > 1.0:
+			return null
+		return Color("#d5d0e4") if v > 0.72 else white)
+	_save("worn_santa", false)
+
+	# Reindeer antlers on a green band with holly in the middle.
+	_canvas(60, 46, Vector2(30, 38))
+	for side: float in [-1.0, 1.0]:
+		_part(func(x: float, y: float) -> Variant:
+			var p := Vector2(x * side, y)
+			for l: Array in [[Vector2(5, -3), Vector2(9, -16), 2.0], [Vector2(9, -16), Vector2(18, -31), 1.8],
+					[Vector2(8, -13), Vector2(2.5, -23), 1.5], [Vector2(12.5, -22), Vector2(22, -24), 1.5]]:
+				var q := Geometry2D.get_closest_point_to_segment(p, l[0], l[1])
+				if p.distance_to(q) < l[2]:
+					return Color("#d29a62") if (p - q).x < 0.2 else Color("#a86f3f")
+			return null)
+	_head_band(Color("#2f9e4f"), 3.4)
+	for side: float in [-1.0, 1.0]:
+		_part(func(x: float, y: float) -> Variant:
+			var p := Vector2(x * side - 5.0, y + 1.5).rotated(0.3)
+			var half := 2.7 * (1.0 - pow(absf(p.x) / 5.2, 2.0)) + 0.5 * cos(p.x * 2.6)
+			if absf(p.x) > 5.0 or absf(p.y) > half:
+				return null
+			return Color("#8fe08a") if absf(p.y) < 0.6 else Color("#3cb35a"))
+	for b: Vector2 in [Vector2(-1.8, -1.0), Vector2(1.8, -1.0), Vector2(0, -3.6)]:
+		_part(func(x: float, y: float) -> Variant: return _ball(Vector2(x, y) - b, 1.9, Color("#e8283e")))
+	_save("worn_antlers", false)
+
+	# Wizard hat: a wide brim, a bent point, gold stars and a buckle band.
+	_canvas(64, 60, Vector2(32, 49))
+	var wiz := Color("#5b4bc4")
+	_part(func(x: float, y: float) -> Variant:
+		var p := Vector2(x / 28.0, (y + 0.5 + 0.006 * x * x) / 4.6)
+		if p.length() > 1.0:
+			return null
+		return _shade(wiz, 0.72) if p.y > 0.25 else (wiz.lerp(Color.WHITE, 0.22) if p.y < -0.45 else wiz))
+	_part(func(x: float, y: float) -> Variant:
+		var u := (-2.0 - y) / 38.0
+		if u < 0.0 or u > 1.0:
+			return null
+		var mid := 3.0 * sin(u * 4.0) - 11.0 * pow(u, 4.0)
+		var half := lerpf(13.5, 1.6, pow(u, 0.75))
+		if absf(x - mid) > half:
+			return null
+		if u < 0.14:
+			return Color("#ffe58a") if absf(x) < 3.2 and not (absf(x) < 1.4 and u > 0.04 and u < 0.1) else Color("#ffb52e")
+		for st: Array in [[-3.5, -17.0, 3.6], [4.5, -23.0, 3.0], [0.0, -30.5, 2.4]]:
+			if _in_star(Vector2(x - st[0], y - st[1]), st[2], st[2] * 0.45):
+				return Color("#ffd84d")
+		var v := (x - mid) / half
+		return _shade(wiz, 0.76) if v > 0.45 else (wiz.lerp(Color.WHITE, 0.22) if v < -0.55 else wiz))
+	_save("worn_wizard", false)
+
+	# Strawberry hat: a plump berry pulled down over her hair, leaves and a stalk on top.
+	_canvas(52, 48, Vector2(26, 39))
+	_part(func(x: float, y: float) -> Variant:
+		var top := (y + 6.0) / 21.0
+		if y > _wrap_top(x, 18.0, 4.0) + 2.0 or absf(x) > 18.0 or pow(absf(x) / 18.0, 2.4) + pow(absf(minf(top, 0.0)), 2.2) > 1.0:
+			return null
+		var red := Color("#f0384f")
+		if y > _wrap_top(x, 18.0, 4.0) - 0.6:
+			return Color("#b51d38")
+		var row := int(floor((y + 40.0) / 5.0))
+		if absf(fposmod(x + (row % 2) * 4.0, 8.0) - 4.0) < 0.9 and fposmod(y + 40.0, 5.0) < 2.0:
+			return Color("#ffe27a")
+		return _shade(red, 0.82) if x > 9.0 else (red.lerp(Color.WHITE, 0.3) if x < -8.0 and y < -12.0 else red))
+	_part(func(x: float, y: float) -> Variant:
+		return Color("#2f8f3f") if absf(x - (-y - 26.0) * 0.25) < 1.5 and y < -25.0 and y > -34.0 else null)
+	_part(func(x: float, y: float) -> Variant:
+		var p := Vector2(x, (y + 25.0) * 1.7)
+		if not _in_star(p, 14.0, 5.5, 7):
+			return null
+		return Color("#7fdc6a") if absf(fposmod(p.angle() + PI / 2 + TAU / 14, TAU / 7) - TAU / 14) < 0.09 else Color("#46b54c"))
+	_save("worn_strawberry", false)
+
+	# Unicorn: a swirly gold horn on a rainbow band, a flower each side.
+	_canvas(46, 44, Vector2(23, 36))
+	_part(func(x: float, y: float) -> Variant:
+		var u := (-1.0 - y) / 29.0
+		if u < 0.0 or u > 1.0 or absf(x) > lerpf(5.2, 0.8, u):
+			return null
+		var swirl := fposmod(y * 1.0 + x * 0.55, 5.0)
+		return Color("#e39a1f") if swirl < 1.2 else (Color("#fff3b8") if x < -lerpf(1.6, 0.2, u) else Color("#ffd24a")))
+	_part(func(x: float, y: float) -> Variant:
+		var v := y - _wrap_top(x, 18.0, 4.0)
+		if absf(x) > 18.0 or v < 0.0 or v > 4.0:
+			return null
+		return [Color("#ff8fc0"), Color("#ffe07a"), Color("#86dcf5"), Color("#c3a0f5")][clampi(int(v), 0, 3)])
+	for fl: Array in [[-8.5, -1.5, "#ff8fc0"], [8.5, -1.5, "#a98bf5"]]:
+		_part(func(x: float, y: float) -> Variant: return _petals(Vector2(x - fl[0], y - fl[1]), 5.2, Color(fl[2])))
+	_save("worn_unicorn", false)
+
+	# --- hair clips; (0, 0) is the middle
+	_canvas(24, 20, Vector2(12, 10))
+	for side: float in [-1.0, 1.0]:
+		for l: Array in [[4.6, 3.6, 3.6, 3.2], [5.6, -3.0, 5.0, 4.4]]:
+			_part(func(x: float, y: float) -> Variant:
+				var p := Vector2((x * side - l[0]) / l[2], (y - l[1]) / l[3])
+				if p.length() > 1.0:
+					return null
+				return Color("#fff3a8") if p.length() < 0.38 else (Color("#37b6e8") if p.length() > 0.8 else Color("#7fdcff")))
+	_part(func(x: float, y: float) -> Variant: return Color("#5b3a6e") if absf(x) < 1.1 and absf(y) < 6.0 else null)
+	_save("worn_butterfly", false)
+	_canvas(22, 22, Vector2(11, 11))
+	_part(func(x: float, y: float) -> Variant:
+		var p := Vector2(x, y - 0.5)
+		if not _in_star(p, 9.6, 4.6):
+			return null
+		return Color("#fff7cf") if _in_star(p + Vector2(0.6, 0.8), 4.4, 2.2) else (Color("#f0a92a") if p.x + p.y > 3.4 else Color("#ffd23f")))
+	_save("worn_star", false)
+
+	# --- glasses; (0, 0) is between her eyes
+	var rim := Color("#4b3a8f")
+	_canvas(50, 22, Vector2(25, 11))
+	for side: float in [-1.0, 1.0]:
+		_part(func(x: float, y: float) -> Variant:
+			return Color("#7a66d6") if x * side > 16.0 and x * side < 23.0 and absf(y + 1.5) < 0.6 else null, rim)
+		_part(func(x: float, y: float) -> Variant:
+			var p := Vector2(x * side - 9.2, y)
+			if p.length() > 6.9:
+				return null
+			if p.length() > 5.8:
+				return Color("#a591ff") if p.x * side + p.y < 0.0 else Color("#7a66d6")
+			var glint := absf(p.x * side + p.y + 4.0) < 0.8 and p.length() < 5.0
+			return Color(1, 1, 1, 0.85) if glint else Color(0.86, 0.93, 1.0, 0.16), rim)
+	_part(func(x: float, y: float) -> Variant: return Color("#a591ff") if absf(x) < 1.6 and absf(y + 1.5) < 0.6 else null, rim)
+	_save("worn_round", false)
+	_canvas(54, 22, Vector2(27, 11))
+	_part(func(x: float, y: float) -> Variant:
+		return Color("#ff9d2e") if absf(x) > 15.0 and absf(x) < 25.0 and absf(y) < 1.8 else null)
+	for side: float in [-1.0, 1.0]:
+		_part(func(x: float, y: float) -> Variant:
+			var p := Vector2((x * side - 9.2) / 8.4, y / 6.8)
+			var d := pow(absf(p.x), 2.8) + pow(absf(p.y), 2.8)
+			if d > 1.0:
+				return null
+			if d > 0.5:
+				return Color("#ffb648") if y < 0.0 else Color("#f0851f")
+			return Color(1, 1, 1, 0.8) if absf(x + y - side * 9.2 + 5.0) < 0.8 else Color(0.45, 0.85, 1.0, 0.24))
+	_part(func(x: float, y: float) -> Variant: return Color("#ffb648") if absf(x) < 1.6 and absf(y) < 1.4 else null)
+	_save("worn_goggles", false)
+
+	# --- round her neck
+	# A gold heart locket on a fine chain.
+	_canvas(30, 32, Vector2(15, 8))
+	_part(func(x: float, y: float) -> Variant:
+		var d := y - 8.0 - _wrap_top(x, 10.0, 13.0)
+		if absf(x) > 10.0 or absf(d) > 0.9 + absf(x) * 0.12:
+			return null
+		return Color("#d9962a") if (int(floor(y)) + int(floor(x)) + 60) % 2 == 0 else Color("#ffe58a"))
+	_part(func(x: float, y: float) -> Variant:
+		var p := Vector2(absf(x), y - 13.5)
+		if not ((p - Vector2(3.0, -1.0)).length() < 3.5 or (p.y > -1.0 and p.x + p.y * 0.95 < 6.6 and p.y < 7.0)):
+			return null
+		if (Vector2(x, y) - Vector2(-3.2, 11.6)).length() < 1.2:
+			return Color.WHITE
+		return Color("#d9304f") if x + y > 17.0 else Color("#ff5c7c"), Color("#8a5a12"))
+	_save("worn_locket", false)
+
+	# A flower lei: blossoms all the way round, bigger in front.
+	_canvas(48, 32, Vector2(24, 10))
+	var lei := ["#ffd23f", "#ff7eb6", "#ffffff", "#b48cff", "#ff9d5c"]
+	_part(func(x: float, y: float) -> Variant:
+		var r := Vector2(x / 16.0, (y + 6.0) / 17.0).length()
+		return Color("#4fb85a") if y > -4.0 and absf(r - 1.0) < 0.07 else null)
+	for k: int in [0, 4, 1, 3, 2]:
+		var a := lerpf(-1.1, 1.1, k / 4.0)
+		var c := Vector2(sin(a) * 16.0, -6.0 + cos(a) * 17.0)
+		_part(func(x: float, y: float) -> Variant:
+			return _petals(Vector2(x, y) - c, lerpf(4.8, 6.0, cos(a)), Color(lei[k % 5])))
+	_save("worn_lei", false)
+
+	# A big blue bow tie with white dots.
+	_canvas(38, 24, Vector2(19, 8))
+	for side: float in [-1.0, 1.0]:
+		_part(func(x: float, y: float) -> Variant:
+			var px := x * side
+			var yy := y - 4.5
+			if px < 1.0 or px > 14.0 or absf(yy) > 2.2 + px * 0.42 - maxf(0.0, px - 11.5) * 0.9:
+				return null
+			if int(floor(px)) % 4 == 2 and int(floor(yy + 20.0 + floor(px / 4.0) * 2.0)) % 4 == 0:
+				return Color.WHITE
+			return Color("#2d6fd0") if absf(yy) < 0.7 and px < 8.0 or yy > px * 0.34 else Color("#4f9cff"))
+	_part(func(x: float, y: float) -> Variant:
+		if absf(x) > 2.6 or absf(y - 4.5) > 3.0:
+			return null
+		return Color("#8fc4ff") if x < -0.6 and y < 5.0 else Color("#3f86e6"))
+	_save("worn_bowtie", false)
+
+	# --- feet: one, from the front (the other is its mirror image)
+	# A bunny slipper with floppy ears.
+	_canvas(24, 28, Vector2(12, 24))
+	for e: Array in [[-3.4, -0.18], [3.4, 0.22]]:
+		_part(func(x: float, y: float) -> Variant:
+			var p := Vector2(x - e[0], y + 11.5).rotated(-e[1])
+			var d := Vector2(p.x / 2.3, p.y / 6.0).length()
+			return null if d > 1.0 else (Color("#ff9cc2") if d < 0.5 else white))
+	_part(func(x: float, y: float) -> Variant:
+		var p := Vector2(x / 7.2, (y + 4.6) / 5.0)
+		if p.length() > 1.0 or y > 0.0:
+			return null
+		if absf(absf(x) - 2.9) < 1.0 and absf(y + 5.4) < 1.1:
+			return Color("#3b2238")
+		if absf(x) < 1.1 and absf(y + 3.4) < 0.9:
+			return Color("#ff6fa5")
+		if absf(absf(x) - 4.7) < 1.0 and absf(y + 3.2) < 0.7:
+			return Color("#ffc2da")
+		return Color("#ddd6ea") if p.y > 0.55 else white)
+	_save("worn_slipper", false)
+
+	# A roller skate: white boot, pink laces and stripe, two yellow wheels.
+	_canvas(20, 28, Vector2(10, 24))
+	for w: float in [-3.6, 3.6]:
+		_part(func(x: float, y: float) -> Variant:
+			var p := Vector2(x - w, y + 1.6)
+			return null if p.length() > 2.5 else (Color("#fff6c4") if p.length() < 0.9 else Color("#ffc02e")))
+	_part(func(x: float, y: float) -> Variant:
+		var half := 4.8 if y < -10.0 else (5.4 if y < -8.0 else 6.2)
+		if y < -18.0 or y > -3.5 or absf(x) > half:
+			return null
+		if y > -5.0:
+			return Color("#ff5f9e")
+		if y < -16.0:
+			return Color("#ff8cbd")
+		if absf(x) < 2.4 and int(floor(y + 40.0)) % 3 == 0:
+			return Color("#ff5f9e")
+		return Color("#d9d5ea") if x > half - 2.2 else white)
+	_save("worn_skate", false)
+
+	# A snow boot: ice blue with a fluffy top.
+	_canvas(22, 28, Vector2(11, 24))
+	_part(func(x: float, y: float) -> Variant:
+		var half := 4.8 if y < -8.0 else (5.6 if y < -6.0 else 6.6)
+		if y < -15.0 or y > 0.0 or absf(x) > half:
+			return null
+		if y > -2.2:
+			return Color("#e9e4f2")
+		if y > -12.0 and y < -4.0 and absf(absf(x) - absf(fposmod(y, 4.0) - 2.0) * 1.2) < 0.7:
+			return Color.WHITE  # criss-cross laces
+		return Color("#3f86c9") if x > half - 2.2 else Color("#62b3ee"))
+	_part(func(x: float, y: float) -> Variant:
+		if absf(x) > 6.2 + 0.7 * cos(y * 2.0) or y < -18.5 + 0.7 * cos(x * 1.6) or y > -13.0 + 0.7 * cos(x * 1.6):
+			return null
+		return Color("#d5d0e4") if y > -14.6 or x > 4.0 else white)
+	_save("worn_snowboot", false)
+
+	# --- behind her; (0, 0) is the middle of her back
+	# Angel wings: three rows of feathers fanning out.
+	_canvas(136, 84, Vector2(68, 48))
+	for side: float in [-1.0, 1.0]:
+		for layer: Array in [[1.0, 9, Color("#ffffff"), Color("#cfd6f2")], [0.74, 7, Color("#fffaf0"), Color("#d9d4ee")],
+				[0.48, 5, Color("#ffffff"), Color("#e2dcf0")]]:
+			var n: int = layer[1]
+			for k in n:
+				# Each feather is a long oval from her shoulder outwards; the top ones are longest.
+				var u := float(k) / (n - 1)
+				var ang := lerpf(0.75, -0.72, u)
+				var long: float = lerpf(34.0, 62.0, pow(u, 0.7)) * float(layer[0])
+				_part(func(x: float, y: float) -> Variant:
+					var p := Vector2(x * side - 4.0, y).rotated(-ang)
+					var q := Vector2((p.x - long * 0.5) / (long * 0.5), p.y / (4.6 + 1.6 * u))
+					if q.length() > 1.0:
+						return null
+					return layer[3] if q.y > 0.45 else layer[2], Color("#8d8fc0"))
+	_save("worn_angel", false)
+
+	# Dragon wings: green skin stretched between bony fingers, with a hooked edge.
+	_canvas(140, 92, Vector2(70, 54))
+	for side: float in [-1.0, 1.0]:
+		var tips := [-0.86, -0.42, 0.02, 0.46]
+		_part(func(x: float, y: float) -> Variant:
+			var p := Vector2(x * side - 5.0, y)
+			var a := p.angle()
+			if a < tips[0] or a > 0.82 or p.x < 0.0:
+				return null
+			var seg := clampi(int((a - tips[0]) / 0.44), 0, 3)
+			var v := clampf((a - tips[0]) / 0.44 - seg, 0.0, 1.0)
+			var from: float = [63.0, 60.0, 50.0, 38.0, 24.0][seg]
+			var to: float = [63.0, 60.0, 50.0, 38.0, 24.0][seg + 1]
+			var reach := lerpf(from, to, v) - 13.0 * sin(v * PI) * (0.8 if seg == 3 else 1.0)
+			if p.length() > reach:
+				return null
+			return Color("#8be07a") if p.length() < reach * 0.55 and v > 0.25 else (Color("#45b567") if v < 0.62 else Color("#5fcb74")))
+		for k in 4:
+			var reach: float = [63.0, 60.0, 50.0, 38.0][k]
+			_part(func(x: float, y: float) -> Variant:
+				var p := Vector2(x * side - 5.0, y).rotated(-tips[k])
+				if p.x < 0.0 or p.x > reach or absf(p.y) > lerpf(2.1, 0.7, p.x / reach):
+					return null
+				return Color("#fff0c4") if p.x > reach - 4.0 else (Color("#3f9a58") if p.y > 0.3 else Color("#2b8049")), Color("#1f4d36"))
+	_save("worn_dragon", false)
+
+
+## A little five-petalled flower with a yellow middle.
+static func _petals(p: Vector2, r: float, c: Color) -> Variant:
+	if p.length() < r * 0.3:
+		return Color("#ff9d2e") if c.g > 0.75 and c.b < 0.5 else Color("#ffd23f")
+	if p.length() > r * (0.86 + 0.14 * cos((p.angle() + PI / 2) * 5.0)):
+		return null
+	return _shade(c, 0.82) if p.length() < r * 0.52 or p.x + p.y > r * 0.75 else c
 
 
 ## Fairy wings drawn from four tilted ovals: a big upper and a small lower wing each side,

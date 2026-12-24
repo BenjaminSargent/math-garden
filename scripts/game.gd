@@ -162,7 +162,7 @@ func default_data() -> Dictionary:
 		"missed": [],
 		# Biscuit the cat: met = she's said hello; level = last level celebrated;
 		# wear = what she has on, by slot (head, neck, face, feet).
-		"cat": {"met": false, "level": 1, "wear": {}},
+		"cat": {"met": false, "level": 1, "wear": {}, "given": []},  # given: rewards already celebrated
 		"settings": {
 			"tables": [2, 10],
 			"max_factor": 5,
@@ -212,6 +212,7 @@ func load_data() -> void:
 		if not data.cat.has(ck):
 			data.cat[ck] = default_data().cat[ck]
 	data.cat.level = int(data.cat.level)
+	_list_given()
 	if not (data.themes is Array) or data.themes.is_empty():
 		data.themes = default_data().themes
 	if not (data.champ is Dictionary):
@@ -292,18 +293,31 @@ func _wear(id: String) -> void:
 	data.cat.wear[r.slot] = id
 
 
-## Rewards earned since the last celebration (newly worn things go straight on).
+## An older save has no list of celebrated rewards: its level counted the first batch only.
+func _list_given() -> void:
+	if data.cat.get("given") is Array:
+		return
+	data.cat.given = []
+	for r: Dictionary in Cat.REWARDS:
+		if not r.has("added") and data.cat.given.size() + 2 <= int(data.cat.level):
+			data.cat.given.append(r.id)
+
+
+## Rewards earned since the last celebration (newly worn things go straight on). If many are
+## waiting (new things were added below her level) they come a few at a time, round by round.
 func cat_new_rewards() -> Array:
-	var lv := cat_level()
 	var out: Array = []
-	for i in Cat.REWARDS.size():
-		var at := i + 2
-		if at > int(data.cat.level) and at <= lv:
-			out.append(Cat.REWARDS[i])
-			if Cat.REWARDS[i].kind == "wear":
-				_wear(Cat.REWARDS[i].id)
-	data.cat.level = maxi(lv, int(data.cat.level))
+	for r: Dictionary in Cat.REWARDS:
+		if out.size() < REWARDS_AT_ONCE and cat_has(r.id) and not data.cat.given.has(r.id):
+			out.append(r)
+			data.cat.given.append(r.id)
+			if r.kind == "wear":
+				_wear(r.id)
+	data.cat.level = maxi(cat_level(), int(data.cat.level))
 	return out
+
+
+const REWARDS_AT_ONCE := 3
 
 
 ## Flower sizes she can pick right now (the wheelbarrow adds giant ones).

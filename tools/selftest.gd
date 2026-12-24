@@ -137,6 +137,30 @@ func _check_adaptive() -> void:
 	_expect(Game.sizes().size() == 3, "no giant flowers yet")
 	Game.data.solved = 170
 	_expect(Game.sizes().size() == 4, "wheelbarrow adds giant flowers")
+	# The second batch of things: a save from before keeps all it had, and gets the new ones
+	# it has already earned a few at a time. 600 solved was level 18 (17 rewards).
+	Game.data = Game.default_data()
+	Game.data.solved = 600
+	Game.data.cat.level = 18
+	Game.data.cat.erase("given")
+	Game._list_given()
+	var before: Array = Game.data.cat.given.duplicate()
+	_expect(before.size() == 17 and before[-1] == "hat_blue", "older save: what was celebrated")
+	_expect(before.all(func(id: String) -> bool: return Game.cat_has(id)), "older save: nothing gets locked")
+	var fresh: Array = []
+	for i in 9:
+		var some := Game.cat_new_rewards()
+		_expect(some.size() <= Game.REWARDS_AT_ONCE, "a few new things at a time")
+		for r: Dictionary in some:
+			_expect(r.has("added") and Cat.LEVEL_AT[Cat.reward_level(r.id) - 1] <= 600, "earned and new: " + r.id)
+			fresh.append(r.id)
+	_expect(fresh.size() == 10 and fresh[0] == "santa", "every new thing earned so far (%d)" % fresh.size())
+	for k in Cat.LEVEL_AT.size() - 1:
+		_expect(Cat.LEVEL_AT[k] < Cat.LEVEL_AT[k + 1], "levels go up")
+	var first: Array = Cat.REWARDS.filter(func(r: Dictionary) -> bool: return not r.has("added"))
+	for k in first.size():
+		var was: int = [12, 30, 54, 84, 120, 162, 210, 264, 324, 390][k] if k < 10 else 420 + (k - 10) * 30
+		_expect(Cat.LEVEL_AT[Cat.reward_level(first[k].id) - 1] == was, "still earned at %d: %s" % [was, first[k].id])
 	print("cat checks done")
 	_check_champions()
 
@@ -505,6 +529,14 @@ func _tour_round() -> void:
 	_expect(Game.data.log[0].has("w") and not Game.data.log[0].ok, "wrong pick logged")
 	_expect(Game.data.rounds_log.size() == 1 and int(Game.data.rounds_log[0].r) == 5, "round logged")
 
+	# Three new things waiting at once still fit on the card.
+	main.show_practice("mix")
+	ps = main.current
+	await _wait(0.4)
+	ps._show_summary("tulip", [Cat.reward("clip_butterfly"), Cat.reward("locket"), Cat.reward("slippers")])
+	await _wait(2.0)
+	await _shot("12c_three_gifts")
+
 	# Story problems: words first, the picture after "Show me".
 	Game.data.settings.story = "on"
 	main.show_practice("story")
@@ -582,6 +614,19 @@ func _tour_garden() -> void:
 	Game.make_champion(10)
 	Game.make_champion(7)
 	Game.data.cat.wear = {"outfit": "champ_7", "head": "hat"}
+	# Every tab full, wearing the biggest things in it.
+	var solved_was := int(Game.data.solved)
+	var wear_was: Dictionary = Game.data.cat.wear.duplicate()
+	Game.data.solved = 1260
+	for look: Array in [["head", "hat_wizard"], ["hair", "clip_butterfly"], ["face", "goggles"], ["neck", "lei"],
+			["feet", "skates"], ["back", "wings_dragon"], ["back", "cape_hero"]]:
+		Game.data.cat.wear = {look[0]: look[1]}
+		g._wardrobe_tab = look[0]
+		g._open_wardrobe(false)
+		await _wait(0.4)
+		await _shot("18_things_" + look[1])
+	Game.data.solved = solved_was
+	Game.data.cat.wear = wear_was
 	g._wardrobe_tab = "outfit"
 	g._open_wardrobe(false)
 	await _wait(0.8)

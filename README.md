@@ -113,22 +113,25 @@ To bring in new PixelLab frames: download the character's ZIP, unzip it, then ru
 It recolors her tail and ears pink and saves the frames plus `anchors.json`; copy the
 printed head positions into `FRAME_TOP` / `FRAME_BOTTOM` in `scripts/cat.gd` if they changed.
 
-Every correct problem counts toward Biscuit's level (12, 30, 54, 84, 120, 162, 210, 264,
-324, 390 problems, then every 30 more up to 1200 for level 38). Each level brings one reward, celebrated on the end-of-round card:
+Every correct problem counts toward Biscuit's level, up to 1260 problems for level 56 (the
+numbers are `LEVEL_AT` in `scripts/cat.gd`). Each level brings one reward, celebrated on the
+end-of-round card. The garden tools:
 
-| Level | Reward | What it does |
+| Problems | Tool | What it does |
 |---|---|---|
-| 2 | Sun Hat | wear it |
-| 3 | Seed Bag | tool: one tap plants a bunch of five flowers |
-| 4 | Polka Dot Scarf | wear it |
-| 5 | Garden Plan | tool: the Plan button sparkles where a picture still needs flowers |
-| 6 | Star Sunglasses | wear it |
-| 7 | Wheelbarrow | tool: adds a Giant flower size |
-| 8 | Flower Crown | wear it |
-| 9 | Flower Brush | tool: drag a finger to paint rows of flowers |
-| 10 | Rain Boots | wear it |
-| 11 | Gold Medal | wear it |
-| 12-38 | 27 more things to wear | hair bows (5 colors), daisy, sunflower and rose clips, fairy wings (4 colors), heart sunglasses (pink, red), star sunglasses (blue, gold), scarves, rain boots and ribbon hats in new colors |
+| 30 | Seed Bag | one tap plants a bunch of five flowers |
+| 84 | Garden Plan | the Plan button sparkles where a picture still needs flowers |
+| 162 | Wheelbarrow | adds a Giant flower size |
+| 264 | Flower Brush | drag a finger to paint rows of flowers |
+
+Everything else is to wear. First batch: sun hats, flower crown, bows, flower clips, star and
+heart sunglasses, scarves, medal, rain boots and fairy wings, many in several colors. Second
+batch (`"added": 2`), slotted in between: Santa hat, antlers, butterfly and star clips, heart
+locket, bunny slippers, round glasses, angel and dragon wings, wizard and strawberry hats,
+roller skates, flower necklace, bow tie, snow boots, swim goggles, unicorn horn, superhero
+cape. To add more, give them problem counts in between or at the end and never move an
+existing one, so nothing she has earned gets locked. `data.cat.given` lists what's been
+celebrated; if several are waiting they come three at a time.
 
 New things go straight on. In Biscuit's Things she can tap to swap them; tabs sort them
 into Hats, Bows, Glasses, Scarves, Boots, Wings and Tools (one of each worn at a time).

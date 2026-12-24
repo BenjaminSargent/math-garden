@@ -5,14 +5,17 @@ class_name Cat
 ## things to wear and garden tools (the tools really work in the garden).
 
 
-## Problems solved to reach each level (level 1 is the start). After level 11 a new
-## thing comes every 30 problems.
-const LEVEL_AT := [0, 12, 30, 54, 84, 120, 162, 210, 264, 324, 390,
-	420, 450, 480, 510, 540, 570, 600, 630, 660, 690, 720, 750, 780, 810, 840, 870, 900,
-	930, 960, 990, 1020, 1050, 1080, 1110, 1140, 1170, 1200]
+## Problems solved to reach each level (level 1 is the start). To add a
+## thing, give it a new number in between or at the end: never move a number that's here, so
+## nothing she has earned gets locked again.
+const LEVEL_AT := [0, 12, 30, 54, 84, 100, 120, 140, 162, 186, 210, 236, 264, 294, 324, 357,
+	390, 405, 420, 450, 465, 480, 510, 525, 540, 570, 585, 600, 630, 645, 660, 690,
+	705, 720, 750, 765, 780, 810, 825, 840, 870, 885, 900, 930, 945, 960, 990, 1020,
+	1050, 1080, 1110, 1140, 1170, 1200, 1230, 1260]
 ## One reward per level from level 2. kind "wear" goes in a slot; kind "tool" is for the garden.
 ## A thing to wear can be a colour version: "base" is the shape (where it sits on her),
-## "art" its picture and "tint" the colour its colour-in part takes.
+## "art" its picture and "tint" the colour its colour-in part takes. Base "fit" means the
+## picture was drawn right onto her (tools/make_wear_art.gd). "added": 2 marks the second batch.
 const REWARDS := [
 	{"id": "hat", "name": "Sun Hat", "kind": "wear", "slot": "head",
 		"says": "Hooray, a sun hat! Now I won't get too hot."},
@@ -22,55 +25,86 @@ const REWARDS := [
 		"says": "Ooh, a polka dot scarf! How fancy!"},
 	{"id": "plan", "name": "Garden Plan", "kind": "tool",
 		"says": "My garden plan shows you where to plant next!"},
+	{"id": "santa", "name": "Santa Hat", "kind": "wear", "slot": "head", "base": "fit", "art": "worn_santa", "added": 2,
+		"says": "Ho ho ho! I'm Santa Cat!"},
 	{"id": "glasses", "name": "Star Sunglasses", "kind": "wear", "slot": "face",
 		"says": "Star sunglasses! I feel like a superstar!"},
+	{"id": "antlers", "name": "Reindeer Antlers", "kind": "wear", "slot": "head", "base": "fit", "art": "worn_antlers", "added": 2,
+		"says": "Reindeer antlers! Jingle, jingle, jingle!"},
 	{"id": "wheelbarrow", "name": "Wheelbarrow", "kind": "tool",
 		"says": "My wheelbarrow can carry giant flowers!"},
+	{"id": "clip_butterfly", "name": "Butterfly Clip", "kind": "wear", "slot": "hair", "base": "fit", "art": "worn_butterfly", "added": 2,
+		"says": "A butterfly landed in my hair!"},
 	{"id": "crown", "name": "Flower Crown", "kind": "wear", "slot": "head",
 		"says": "A flower crown! I feel like the queen of the garden!"},
+	{"id": "locket", "name": "Heart Locket", "kind": "wear", "slot": "neck", "base": "fit", "art": "worn_locket", "added": 2,
+		"says": "A heart locket! I keep your picture inside!"},
 	{"id": "brush", "name": "Flower Brush", "kind": "tool",
 		"says": "With my flower brush, you can paint flowers with your finger!"},
+	{"id": "slippers", "name": "Bunny Slippers", "kind": "wear", "slot": "feet", "base": "fit", "art": "worn_slipper", "added": 2,
+		"says": "Bunny slippers! Hop, hop, hop! So soft!"},
 	{"id": "boots", "name": "Rain Boots", "kind": "wear", "slot": "feet",
 		"says": "Rain boots! Now I can splash in puddles!"},
+	{"id": "glasses_round", "name": "Round Glasses", "kind": "wear", "slot": "face", "base": "fit", "art": "worn_round", "added": 2,
+		"says": "Round glasses! Now I look super smart!"},
 	{"id": "medal", "name": "Gold Medal", "kind": "wear", "slot": "neck",
 		"says": "A gold medal! You're a master gardener!"},
-	# Level 12 on.
+	{"id": "wings_angel", "name": "Angel Wings", "kind": "wear", "slot": "back", "base": "fit", "art": "worn_angel", "added": 2,
+		"says": "Fluffy angel wings! I'm light as a feather!"},
 	{"id": "bow_pink", "name": "Pink Bow", "kind": "wear", "slot": "hair", "base": "bow", "art": "bow",
 		"tint": "#ff7eb6", "says": "A pink bow for my hair! Do I look cute?"},
 	{"id": "wings_blue", "name": "Blue Butterfly Wings", "kind": "wear", "slot": "back", "base": "wings",
 		"art": "wings", "tint": "#7cc8ff", "says": "Butterfly wings! Flutter, flutter!"},
+	{"id": "hat_wizard", "name": "Wizard Hat", "kind": "wear", "slot": "head", "base": "fit", "art": "worn_wizard", "added": 2,
+		"says": "A wizard hat! Abracadabra, math is magic!"},
 	{"id": "scarf_pink", "name": "Pink Scarf", "kind": "wear", "slot": "neck", "base": "scarf",
 		"art": "scarf_dye", "tint": "#ffa6cf", "says": "A pink scarf! Pink is my favorite color!"},
 	{"id": "hearts_pink", "name": "Heart Sunglasses", "kind": "wear", "slot": "face", "base": "hearts",
 		"art": "hearts", "tint": "#ff6fae", "says": "Heart sunglasses! I love them so much!"},
+	{"id": "skates", "name": "Roller Skates", "kind": "wear", "slot": "feet", "base": "fit", "art": "worn_skate", "added": 2,
+		"says": "Roller skates! Wheee, watch me zoom!"},
 	{"id": "boots_purple", "name": "Purple Boots", "kind": "wear", "slot": "feet", "base": "boots",
 		"art": "boots_dye", "tint": "#b48cff", "says": "Purple rain boots! Splish, splash!"},
 	{"id": "clip_daisy", "name": "Daisy Clip", "kind": "wear", "slot": "hair", "base": "clip",
 		"art": "daisy", "tint": "#ffffff", "center": "#ffd23f", "says": "A daisy for my hair! It smells nice."},
+	{"id": "lei", "name": "Flower Necklace", "kind": "wear", "slot": "neck", "base": "fit", "art": "worn_lei", "added": 2,
+		"says": "A necklace made of flowers! Aloha!"},
 	{"id": "hat_blue", "name": "Blue Ribbon Hat", "kind": "wear", "slot": "head", "base": "hat",
 		"art": "hat_dye", "tint": "#6cb8ff", "says": "A sun hat with a blue ribbon, like the sky!"},
 	{"id": "wings_pink", "name": "Pink Butterfly Wings", "kind": "wear", "slot": "back", "base": "wings",
 		"art": "wings", "tint": "#ff9fd0", "says": "Pink wings! I'm a garden fairy!"},
+	{"id": "clip_star", "name": "Star Clip", "kind": "wear", "slot": "hair", "base": "fit", "art": "worn_star", "added": 2,
+		"says": "A shiny star for my hair! Twinkle, twinkle!"},
 	{"id": "bow_purple", "name": "Purple Bow", "kind": "wear", "slot": "hair", "base": "bow", "art": "bow",
 		"tint": "#b48cff", "says": "A purple bow! So pretty!"},
 	{"id": "scarf_yellow", "name": "Sunny Scarf", "kind": "wear", "slot": "neck", "base": "scarf",
 		"art": "scarf_dye", "tint": "#ffe066", "says": "A sunny yellow scarf, bright like a sunflower!"},
+	{"id": "wings_dragon", "name": "Dragon Wings", "kind": "wear", "slot": "back", "base": "fit", "art": "worn_dragon", "added": 2,
+		"says": "Dragon wings! Rawr! I'm a friendly dragon!"},
 	{"id": "glasses_blue", "name": "Blue Star Glasses", "kind": "wear", "slot": "face", "base": "glasses",
 		"art": "glasses_dye", "tint": "#5aa8ff", "says": "Blue star sunglasses! Too cool!"},
 	{"id": "boots_pink", "name": "Pink Boots", "kind": "wear", "slot": "feet", "base": "boots",
 		"art": "boots_dye", "tint": "#ff8cc6", "says": "Pink rain boots! They match my hair!"},
+	{"id": "hat_strawberry", "name": "Strawberry Hat", "kind": "wear", "slot": "head", "base": "fit", "art": "worn_strawberry", "added": 2,
+		"says": "A strawberry hat! I feel berry, berry cute!"},
 	{"id": "clip_sunflower", "name": "Sunflower Clip", "kind": "wear", "slot": "hair", "base": "clip",
 		"art": "sunflower", "tint": "#ffc93c", "center": "#8a5a2b", "says": "A little sunflower for my hair!"},
 	{"id": "hat_purple", "name": "Purple Ribbon Hat", "kind": "wear", "slot": "head", "base": "hat",
 		"art": "hat_dye", "tint": "#a77bff", "says": "A sun hat with a purple ribbon! Fancy!"},
+	{"id": "bowtie", "name": "Polka Dot Bow Tie", "kind": "wear", "slot": "neck", "base": "fit", "art": "worn_bowtie", "added": 2,
+		"says": "A polka dot bow tie! I'm so fancy!"},
 	{"id": "wings_purple", "name": "Purple Butterfly Wings", "kind": "wear", "slot": "back", "base": "wings",
 		"art": "wings", "tint": "#c09bff", "says": "Purple wings! Watch me flutter!"},
 	{"id": "bow_blue", "name": "Blue Bow", "kind": "wear", "slot": "hair", "base": "bow", "art": "bow",
 		"tint": "#6cb8ff", "says": "A blue bow! How lovely!"},
+	{"id": "boots_snow", "name": "Snow Boots", "kind": "wear", "slot": "feet", "base": "fit", "art": "worn_snowboot", "added": 2,
+		"says": "Fluffy snow boots! Let's build a snowman!"},
 	{"id": "scarf_mint", "name": "Mint Scarf", "kind": "wear", "slot": "neck", "base": "scarf",
 		"art": "scarf_dye", "tint": "#8ee6bd", "says": "A minty green scarf! So cozy!"},
 	{"id": "hearts_red", "name": "Red Heart Glasses", "kind": "wear", "slot": "face", "base": "hearts",
 		"art": "hearts", "tint": "#ff5b6b", "says": "Red heart glasses! I love you this much!"},
+	{"id": "goggles", "name": "Swim Goggles", "kind": "wear", "slot": "face", "base": "fit", "art": "worn_goggles", "added": 2,
+		"says": "Swim goggles! Splash! Let's go swimming!"},
 	{"id": "boots_mint", "name": "Mint Boots", "kind": "wear", "slot": "feet", "base": "boots",
 		"art": "boots_dye", "tint": "#6fdba8", "says": "Green rain boots, like a little frog! Ribbit!"},
 	{"id": "clip_rose", "name": "Rose Clip", "kind": "wear", "slot": "hair", "base": "clip",
@@ -89,6 +123,10 @@ const REWARDS := [
 		"art": "boots_dye", "tint": "#ff5b5b", "says": "Red rain boots, to match my dress!"},
 	{"id": "bow_red", "name": "Red Bow", "kind": "wear", "slot": "hair", "base": "bow", "art": "bow",
 		"tint": "#ff4d5e", "says": "A red bow! My favorite outfit ever!"},
+	{"id": "unicorn", "name": "Unicorn Horn", "kind": "wear", "slot": "head", "base": "fit", "art": "worn_unicorn", "added": 2,
+		"says": "A unicorn horn! I'm a magical uni-cat!"},
+	{"id": "cape_hero", "name": "Superhero Cape", "kind": "wear", "slot": "back", "base": "fit", "art": "worn_cape_back_hero", "added": 2,
+		"says": "A superhero cape! Super Biscuit to the rescue!"},
 ]
 ## Champion outfits: one for each times table she becomes champion of (the table's
 ## Challenge). An outfit is worn in the "outfit" slot; its pieces take the places of the
@@ -255,9 +293,23 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 	# Shadow on the ground, then Penny's Biscuit herself.
 	Art.ellipse(ci, feet + Vector2(4, 2) * s, 30 * s, 7 * s, Color(0, 0, 0, 0.14))
 	var wings := _look(wear.get("back", "")) if not outfit.has("back") else {}
+	var cape := ""  # rainbow, night or hero
+	if outfit.has("back") and outfit.back.place == "cape":
+		cape = "rainbow" if outfit.back.art == "champ_7_cape" else "night"
+	elif wings.get("art", "") == "worn_cape_back_hero":
+		cape = "hero"
 	if outfit.has("back"):
-		_champ_back(ci, outfit.back, feet, px, anim, i, t)
-	if not wings.is_empty():
+		if cape == "":
+			_worn(ci, "worn_bee_wings", spot_back(feet, px, anim, i), px, Color.WHITE, 0.0,
+				Vector2(1.0 - 0.12 * absf(sin(t * 6.0)), 1.0))
+	if cape != "":
+		# From her shoulders to just above her heels, swaying.
+		_worn(ci, "worn_cape_back_" + cape, feet + (Vector2(75.5, NECK[anim][i]) - SPRITE_FEET) * px, px,
+			Color.WHITE, sin(t * 1.8) * 0.025)
+	elif wings.get("base", "") == "fit":
+		_worn(ci, wings.art, spot_back(feet, px, anim, i), px, Color.WHITE, 0.0,
+			Vector2(1.0 - 0.1 * absf(sin(t * 3.0)), 1.0))
+	elif not wings.is_empty():
 		# Behind her back, fluttering.
 		var wdy: float = NECK[anim][i] - NECK["idle"][0]
 		var flap := 1.0 - 0.1 * absf(sin(t * 3.5))
@@ -279,23 +331,23 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 
 	# Round her neck and shoulders: shaped to her, then her chin, hair and hands in front.
 	var collar: Vector2 = spot.call(75.5, NECK[anim][i])
-	var caped: bool = outfit.has("back") and outfit.back.place == "cape"
-	if caped:
-		_worn(ci, "worn_cape_rainbow" if outfit.back.art == "champ_7_cape" else "worn_cape_night", collar, px)
+	if cape != "":
+		_worn(ci, "worn_cape_" + cape, collar, px)
 	if outfit.has("neck"):
 		_champ_neck(ci, outfit.neck, collar, px, t)
 	var neck: Dictionary = look.call("neck")
 	match neck.get("base", ""):
 		"scarf": _worn(ci, "worn_scarf", collar, px, neck.tint if neck.art == "scarf_dye" else Color("#7cc6ff"))
 		"medal": _worn(ci, "worn_medal", collar, px)
-	if caped:
+		"fit": _worn(ci, neck.art, collar, px)
+	if cape != "":
 		# The clasp that ties the cape on.
 		var cl := collar + Vector2(0, 1.5) * px
-		var gold: bool = outfit.back.art == "champ_7_cape"
+		var gold: bool = cape != "night"
 		ci.draw_circle(cl, 3.6 * s, Color("#6b4a12") if gold else Color("#3a4766"))
 		ci.draw_circle(cl, 2.7 * s, Color("#ffd23f") if gold else Color("#dfe6f5"))
 		ci.draw_circle(cl + Vector2(-0.8, -0.8) * s, 0.9 * s, Color.WHITE)
-	if caped or outfit.has("neck") or not neck.is_empty():
+	if cape != "" or outfit.has("neck") or not neck.is_empty():
 		ci.draw_texture_rect(_skin_frames(anim)[i], Rect2(origin, Vector2(SPRITE_SIZE, SPRITE_SIZE) * px), false)
 	var boots: Dictionary = look.call("feet")
 	if not boots.is_empty():
@@ -305,14 +357,18 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 		for side: float in [-1.0, 1.0]:
 			var at := Vector2(f[0], f[1]) if side < 0 else Vector2(f[2], f[3])
 			var spread := clampf((absf(at.x - 75.5) - 8.0) / 18.0, 0.0, 1.0)
-			_worn(ci, "worn_boot", spot.call(at.x, at.y), px, boot_tint, -side * spread * 0.5, Vector2(side, 1.0))
+			_worn(ci, boots.art if boots.base == "fit" else "worn_boot", spot.call(at.x, at.y), px, boot_tint, -side * spread * 0.5, Vector2(side, 1.0))
 	var face: Dictionary = look.call("face")
 	if not face.is_empty():
-		var k: float = 0.92 * s if face.base == "glasses" else px
-		Art.sprite(ci, face.art, spot.call(75.5, 56 + dy), k, Art.pivot(face.art, Vector2(0.5, 0.5)), face.tint)
+		if face.base == "fit":
+			_worn(ci, face.art, spot.call(75.5, 56 + dy), px)
+		else:
+			var k: float = 0.92 * s if face.base == "glasses" else px
+			Art.sprite(ci, face.art, spot.call(75.5, 56 + dy), k, Art.pivot(face.art, Vector2(0.5, 0.5)), face.tint)
 		# Her hair falls over the arms.
-		_over(ci, tex, origin, px, Rect2(36, 48 + dy, 25, 18))
-		_over(ci, tex, origin, px, Rect2(91, 48 + dy, 25, 18))
+		var arm := 21.0 if face.base == "fit" else 25.0
+		_over(ci, tex, origin, px, Rect2(36, 48 + dy, arm, 18))
+		_over(ci, tex, origin, px, Rect2(116 - arm, 48 + dy, arm, 18))
 	if outfit.has("head"):
 		_champ_head(ci, outfit.head, spot, px, t, dy, tex, origin)
 	var head: Dictionary = look.call("head")
@@ -328,6 +384,11 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 			Art.sprite(ci, head.art, spot.call(75.5, 37 + dy), 1.38 * s, Art.pivot(head.art, Vector2(0.5, 0.5)),
 				Color.WHITE, Color.WHITE, 0.0, Vector2(1.0, 0.5))
 			_over(ci, tex, origin, px, Rect2(0, 0, SPRITE_SIZE, 37 + dy))
+		"fit":
+			_worn(ci, head.art, spot.call(75.5, 38 + dy), px)
+			# Bands tuck behind her ears; her ears come up through a hat.
+			for side in [1.0, -1.0]:
+				_over_poly(ci, tex, origin, px, EAR_OUTER if BANDS.has(head.art) else (EAR_BRIM if head.art == "worn_wizard" else EAR_HAT), side, dy)
 	# A bow or flower clip on the side of her head.
 	var hair: Dictionary = look.call("hair")
 	if not hair.is_empty():
@@ -347,18 +408,9 @@ static func draw(ci: CanvasItem, feet: Vector2, s: float, t: float, o := {}) -> 
 
 # ------------------------------------------------------------------ champion outfits
 
-## A cape (behind her, from her shoulders down, swaying) or wings (behind her back).
-static func _champ_back(ci: CanvasItem, p: Dictionary, feet: Vector2, px: float, anim: String,
-		i: int, t: float) -> void:
-	var art: String = p.art
-	var wdy: float = NECK[anim][i] - NECK["idle"][0]
-	if p.place == "wings":
-		_worn(ci, "worn_bee_wings", feet + (Vector2(75.5, 80 + wdy) - SPRITE_FEET) * px, px, Color.WHITE, 0.0,
-			Vector2(1.0 - 0.12 * absf(sin(t * 6.0)), 1.0))
-		return
-	# Cape: from her shoulders to just above her heels, swaying.
-	_worn(ci, "worn_cape_back_rainbow" if art == "champ_7_cape" else "worn_cape_back_night",
-		feet + (Vector2(75.5, NECK[anim][i]) - SPRITE_FEET) * px, px, Color.WHITE, sin(t * 1.8) * 0.025)
+## The middle of her back in this frame (where wings join).
+static func spot_back(feet: Vector2, px: float, anim: String, i: int) -> Vector2:
+	return feet + (Vector2(75.5, 80 + NECK[anim][i] - NECK["idle"][0]) - SPRITE_FEET) * px
 
 
 ## Something drawn to fit her body (tools/make_wear_art.gd): one of its pixels is one of hers.
@@ -431,6 +483,9 @@ static func _hair_thing(ci: CanvasItem, w: Dictionary, c: Vector2, k: float, rot
 	if w.base == "bow":
 		Art.sprite(ci, "bow", c, k, Art.pivot("bow", Vector2(0.5, 0.5)), w.tint, Color.WHITE, rot)
 		return
+	if w.base == "fit":
+		_worn(ci, w.art, c, k, Color.WHITE, rot)
+		return
 	# A flower clip is just the flower's head.
 	var hd: Array = Art.info(w.art).head
 	var src := Rect2(hd[0], hd[1], hd[2], hd[3])
@@ -438,8 +493,16 @@ static func _hair_thing(ci: CanvasItem, w: Dictionary, c: Vector2, k: float, rot
 		Vector2.ONE, src)
 
 
+## Everyday things for her head that are bands, not hats.
+const BANDS := ["worn_antlers", "worn_unicorn"]
+
 ## Her left ear above a hat brim, in sprite pixels (mirrored for the right one).
 const EAR := [Vector2(50, 19), Vector2(58, 19), Vector2(71, 30), Vector2(67, 34), Vector2(50, 36)]
+
+## The whole ear down to its base, in front of a hat that sits between her ears, and just
+## its top, standing up behind a wide brim.
+const EAR_HAT := [Vector2(50, 19), Vector2(58, 19), Vector2(66, 27.5), Vector2(61, 38), Vector2(50, 38)]
+const EAR_BRIM := [Vector2(50, 19), Vector2(58, 19), Vector2(66, 27.5), Vector2(63.5, 33.5), Vector2(50, 33)]
 
 ## Just the outer half, for a band that passes in front and tucks behind.
 const EAR_OUTER := [Vector2(50, 19), Vector2(58, 19), Vector2(60.5, 23), Vector2(60.5, 38), Vector2(50, 38)]
@@ -514,6 +577,15 @@ static func reward_icon(ci: CanvasItem, id: String, c: Vector2, s: float, t: flo
 			_hair_thing(ci, w, c, 3.6 * s, wob)
 		"wings":
 			Art.icon(ci, w.art, c, 96.0 * s, wob, w.tint)
+		"fit":
+			var slot: String = reward(id).slot
+			if slot == "feet":  # the pair
+				for side: float in [-1.0, 1.0]:
+					_worn(ci, w.art, c + Vector2(side * 17, 23) * s, 2.1 * s, Color.WHITE, wob, Vector2(side, 1.0))
+			elif slot == "hair":
+				_hair_thing(ci, w, c, 2.8 * s, wob)
+			else:
+				Art.icon(ci, w.art, c, (100.0 if slot == "back" else 76.0) * s, wob)
 		_:
 			var art: String = w.get("art", id)
 			var size: float = 84.0 if base in ["hat", "wheelbarrow", "crown"] else 66.0
