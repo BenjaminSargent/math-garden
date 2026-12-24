@@ -137,30 +137,61 @@ func _check_adaptive() -> void:
 	_expect(Game.sizes().size() == 3, "no giant flowers yet")
 	Game.data.solved = 170
 	_expect(Game.sizes().size() == 4, "wheelbarrow adds giant flowers")
-	# The second batch of things: a save from before keeps all it had, and gets the new ones
-	# it has already earned a few at a time. 600 solved was level 18 (17 rewards).
+	# The second batch of things waits ahead of a save from before, wherever it is, and
+	# everything it had stays. level is what the old version counted at that many problems.
+	for old: Array in [[40, 3], [100, 5], [165, 7], [390, 11], [600, 18], [1194, 37], [1200, 38], [2500, 38]]:
+		var had_n: int = old[1] - 1
+		Game.data = Game.default_data()
+		Game.data.solved = old[0]
+		Game.data.cat.level = old[1]
+		Game.data.cat.erase("given")
+		Game.data.cat.erase("at")
+		Game._list_given()
+		Game._plan_new_things()
+		var before: Array = Game.data.cat.given.duplicate()
+		_expect(before.size() == had_n and before.all(func(id: String) -> bool: return Game.cat_has(id)),
+			"nothing gets locked at %d" % old[0])
+		_expect(Game.cat_new_rewards().is_empty(), "nothing new for free at %d" % old[0])
+		var ahead: Array = Cat.REWARDS.filter(func(r: Dictionary) -> bool: return not Game.cat_has(r.id))
+		_expect(ahead.size() == Cat.REWARDS.size() - had_n, "all the new things to unlock at %d" % old[0])
+		var lv := Cat.levels()
+		for k in lv.size() - 1:
+			_expect(lv[k] < lv[k + 1], "levels go up at %d" % old[0])
+		if old[0] >= 100:
+			_expect(Cat.levels()[Cat.reward_level("santa") - 1] <= int(old[0]) + 7, "the Santa hat is a round away at %d" % old[0])
+		# Saving and loading keeps the plan; then every one is given out, one level at a time.
+		Game.data = JSON.parse_string(JSON.stringify(Game.data))
+		Game._plan_new_things()
+		var gifts := 0
+		while Game.cat_level() < lv.size():
+			Game.data.solved = lv[Game.cat_level()]
+			var some := Game.cat_new_rewards()
+			_expect(some.size() == 1, "one reward per level")
+			gifts += some.size()
+		_expect(gifts == ahead.size(), "every one is given at %d" % old[0])
+	# A save that already played the version that opened them: what was celebrated or is
+	# worn stays, the rest goes ahead.
 	Game.data = Game.default_data()
 	Game.data.solved = 600
-	Game.data.cat.level = 18
-	Game.data.cat.erase("given")
-	Game._list_given()
-	var before: Array = Game.data.cat.given.duplicate()
-	_expect(before.size() == 17 and before[-1] == "hat_blue", "older save: what was celebrated")
-	_expect(before.all(func(id: String) -> bool: return Game.cat_has(id)), "older save: nothing gets locked")
-	var fresh: Array = []
-	for i in 9:
-		var some := Game.cat_new_rewards()
-		_expect(some.size() <= Game.REWARDS_AT_ONCE, "a few new things at a time")
-		for r: Dictionary in some:
-			_expect(r.has("added") and Cat.LEVEL_AT[Cat.reward_level(r.id) - 1] <= 600, "earned and new: " + r.id)
-			fresh.append(r.id)
-	_expect(fresh.size() == 10 and fresh[0] == "santa", "every new thing earned so far (%d)" % fresh.size())
-	for k in Cat.LEVEL_AT.size() - 1:
-		_expect(Cat.LEVEL_AT[k] < Cat.LEVEL_AT[k + 1], "levels go up")
+	Game.cat_new_rewards()
+	for i in 6:
+		Game.cat_new_rewards()
+	Game.data.cat.given.erase("skates")
+	Game.data.cat.given.erase("hat_wizard")
+	Game.data.cat.given.erase("lei")
+	Game.data.cat.wear = {"feet": "skates"}
+	Game.data.cat.erase("at")
+	Game._plan_new_things()
+	_expect(Game.cat_has("santa") and Game.cat_has("skates"), "given or worn things stay")
+	_expect(not Game.cat_has("hat_wizard") and not Game.cat_has("lei"), "the rest waits ahead")
+	_expect(not Game.cat_new_rewards().any(func(r: Dictionary) -> bool: return r.id in ["hat_wizard", "lei", "skates"]),
+		"not given early")
+	Game.data = Game.default_data()
 	var first: Array = Cat.REWARDS.filter(func(r: Dictionary) -> bool: return not r.has("added"))
+	Game.cat_level()
 	for k in first.size():
 		var was: int = [12, 30, 54, 84, 120, 162, 210, 264, 324, 390][k] if k < 10 else 420 + (k - 10) * 30
-		_expect(Cat.LEVEL_AT[Cat.reward_level(first[k].id) - 1] == was, "still earned at %d: %s" % [was, first[k].id])
+		_expect(Cat.levels()[Cat.reward_level(first[k].id) - 1] == was, "still earned at %d: %s" % [was, first[k].id])
 	print("cat checks done")
 	_check_champions()
 
@@ -305,7 +336,12 @@ func _check_division() -> void:
 
 
 func _shot(name: String) -> void:
-	await RenderingServer.frame_post_draw
+	# macOS stops drawing a window that's completely covered, so waiting for the next drawn
+	# frame could last forever: draw one here instead.
+	await get_tree().process_frame
+	if not DisplayServer.window_can_draw():
+		print("(window covered)")
+	RenderingServer.force_draw(false)
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(ProjectSettings.globalize_path(shots + name + ".png"))
 	print("saved ", name)
@@ -625,6 +661,17 @@ func _tour_garden() -> void:
 		g._open_wardrobe(false)
 		await _wait(0.4)
 		await _shot("18_things_" + look[1])
+	# What she sees after updating with 600 solved.
+	var cat_was: Dictionary = Game.data.cat
+	Game.data.solved = 600
+	Game.data.cat = {"met": true, "level": 18, "wear": {"head": "hat_blue"}}
+	Game._list_given()
+	Game._plan_new_things()
+	g._wardrobe_tab = "head"
+	g._open_wardrobe(false)
+	await _wait(0.4)
+	await _shot("18_things_locked")
+	Game.data.cat = cat_was
 	Game.data.solved = solved_was
 	Game.data.cat.wear = wear_was
 	g._wardrobe_tab = "outfit"

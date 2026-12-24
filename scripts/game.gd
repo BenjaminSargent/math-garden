@@ -162,7 +162,7 @@ func default_data() -> Dictionary:
 		"missed": [],
 		# Biscuit the cat: met = she's said hello; level = last level celebrated;
 		# wear = what she has on, by slot (head, neck, face, feet).
-		"cat": {"met": false, "level": 1, "wear": {}, "given": []},  # given: rewards already celebrated
+		"cat": {"met": false, "level": 1, "wear": {}, "given": [], "at": {}},  # given: rewards already celebrated; at: Cat.set_plan
 		"settings": {
 			"tables": [2, 10],
 			"max_factor": 5,
@@ -213,6 +213,7 @@ func load_data() -> void:
 			data.cat[ck] = default_data().cat[ck]
 	data.cat.level = int(data.cat.level)
 	_list_given()
+	_plan_new_things()
 	if not (data.themes is Array) or data.themes.is_empty():
 		data.themes = default_data().themes
 	if not (data.champ is Dictionary):
@@ -248,6 +249,7 @@ func reset_garden() -> void:
 # ---------------------------------------------------------------- Biscuit
 
 func cat_level() -> int:
+	Cat.set_plan(data.cat.at)
 	return Cat.level_for(int(data.solved))
 
 
@@ -303,11 +305,39 @@ func _list_given() -> void:
 			data.cat.given.append(r.id)
 
 
+## A save from before the second batch of things: those she hasn't been given (or put on)
+## wait ahead of her, so there's more to unlock however far along she is. They go in the gaps
+## between the old rewards (which come at multiples of 30 or so), then on past the last one.
+func _plan_new_things() -> void:
+	if data.cat.get("at") is Dictionary:
+		return
+	data.cat.at = {}
+	var solved := int(data.solved)
+	if solved < 100:
+		return  # near the start: the usual order
+	var grid := (solved + 12) / 30 * 30 + 15
+	if grid < solved + 12:
+		grid += 30
+	var at := solved + 6  # the first one (the Santa hat, for Christmas) is a round away
+	while Cat.LEVEL_AT.has(at):
+		at += 1
+	for r: Dictionary in Cat.REWARDS:
+		if not r.has("added") or data.cat.given.has(r.id):
+			continue
+		if data.cat.wear.get(r.slot, "") == r.id:
+			data.cat.given.append(r.id)
+			continue
+		data.cat.at[r.id] = at
+		at = grid
+		grid += 30 if data.cat.at.size() < 3 or grid >= 1200 else 60
+
+
 ## Rewards earned since the last celebration (newly worn things go straight on). If many are
 ## waiting (new things were added below her level) they come a few at a time, round by round.
 func cat_new_rewards() -> Array:
 	var out: Array = []
-	for r: Dictionary in Cat.REWARDS:
+	Cat.set_plan(data.cat.at)
+	for r: Dictionary in Cat.rewards_in_order():
 		if out.size() < REWARDS_AT_ONCE and cat_has(r.id) and not data.cat.given.has(r.id):
 			out.append(r)
 			data.cat.given.append(r.id)

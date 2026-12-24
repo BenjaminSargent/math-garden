@@ -842,7 +842,7 @@ func _open_wardrobe(greet := true) -> void:
 	left.add_child(Game.label("Biscuit · Level %d" % lv, 30, Color("#e0609f"), Color.WHITE))
 	var solved := int(Game.data.solved)
 	var nxt := Cat.next_level_at(lv)
-	var from: int = Cat.LEVEL_AT[lv - 1]
+	var from: int = Cat.levels()[lv - 1]
 	var frac := 1.0 if nxt < 0 else clampf(float(solved - from) / float(nxt - from), 0.0, 1.0)
 	left.add_child(Doodle.make(func(ci: Control, _tt: float) -> void:
 		var r := Rect2(Vector2(10, 4), Vector2(ci.size.x - 20, 26))
@@ -876,7 +876,7 @@ func _open_wardrobe(greet := true) -> void:
 	if _wardrobe_tab == "outfit":
 		for c: Dictionary in Cat.CHAMP:
 			grid.add_child(_reward_tile(Cat.champ(Cat.champ_id(c.table)), big))
-	for r: Dictionary in Cat.REWARDS:
+	for r: Dictionary in Cat.rewards_in_order():
 		if r.get("slot", "tool") == _wardrobe_tab:
 			grid.add_child(_reward_tile(r, big))
 	var close := Game.button("Close", Color("#8fa3b3"), 28, Vector2(180, 60))

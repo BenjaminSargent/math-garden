@@ -131,7 +131,8 @@ locket, bunny slippers, round glasses, angel and dragon wings, wizard and strawb
 roller skates, flower necklace, bow tie, snow boots, swim goggles, unicorn horn, superhero
 cape. To add more, give them problem counts in between or at the end and never move an
 existing one, so nothing she has earned gets locked. `data.cat.given` lists what's been
-celebrated; if several are waiting they come three at a time.
+celebrated. A save from before the second batch gets its own numbers for those (`data.cat.at`,
+made once by `Game._plan_new_things`), so they all wait ahead of where she is.
 
 New things go straight on. In Biscuit's Things she can tap to swap them; tabs sort them
 into Hats, Bows, Glasses, Scarves, Boots, Wings and Tools (one of each worn at a time).

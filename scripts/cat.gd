@@ -200,9 +200,42 @@ const TABS := [
 ]
 
 
+## When each reward is earned: LEVEL_AT, except for those this save has its own number for
+## (things added later wait ahead of her: see Game._plan_new_things).
+static var _own := {}
+static var _levels: Array = []  # problems for each level, like LEVEL_AT
+static var _order: Array = []  # rewards in the order they're earned
+
+
+static func set_plan(own: Dictionary) -> void:
+	if not _levels.is_empty() and is_same(own, _own):
+		return
+	_own = own
+	var all: Array = []
+	for i in REWARDS.size():
+		all.append([int(own.get(REWARDS[i].id, LEVEL_AT[i + 1])), i])
+	all.sort()
+	_levels = [0]
+	_order = []
+	for e: Array in all:
+		_levels.append(e[0])
+		_order.append(REWARDS[e[1]])
+
+
+static func levels() -> Array:
+	if _levels.is_empty():
+		set_plan({})
+	return _levels
+
+
+static func rewards_in_order() -> Array:
+	levels()
+	return _order
+
+
 static func level_for(solved: int) -> int:
 	var lv := 0
-	for at in LEVEL_AT:
+	for at: int in levels():
 		if solved >= at:
 			lv += 1
 	return lv
@@ -210,7 +243,7 @@ static func level_for(solved: int) -> int:
 
 ## Problems needed for the next level, or -1 at the top level.
 static func next_level_at(level: int) -> int:
-	return LEVEL_AT[level] if level < LEVEL_AT.size() else -1
+	return levels()[level] if level < levels().size() else -1
 
 
 static func reward(id: String) -> Dictionary:
@@ -222,8 +255,9 @@ static func reward(id: String) -> Dictionary:
 
 ## The level that unlocks a reward.
 static func reward_level(id: String) -> int:
-	for i in REWARDS.size():
-		if REWARDS[i].id == id:
+	var order := rewards_in_order()
+	for i in order.size():
+		if order[i].id == id:
 			return i + 2
 	return 99
 
